@@ -69,7 +69,7 @@ Akun demo:
 - [x] **Tahap 2** — Order, Barang Masuk, Gudang Bahan (ledger stok)
 - [x] **Tahap 3** — Cutting + Produksi (panel & WIP di ledger)
 - [x] **Tahap 4** — Finishing & QC, Gudang FG, Gudang Barang Sisa
-- [ ] **Tahap 5** — Dashboard KPI ✅, pencarian ⌘K, role pengguna, uji tim, mobile pass
+- [x] **Tahap 5** — Dashboard KPI ✅, pencarian ⌘K, role pengguna, uji tim, mobile pass
 
 ## ▶️ Menjalankan Lokal
 
