@@ -30,92 +30,105 @@
         <span class="dot"></span> Dashboard
       </a>
 
-      <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
-        Master Data
-        <span class="chev" [class.rot]="masterOpen()">›</span>
-      </button>
-      <div class="group" [class.open]="masterOpen()">
-        <div class="group-inner">
-          <a
-            class="nav-item"
-            routerLink="/master/style-bom"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Style &amp; BOM</a
-          >
+      @if (profile.canAccess(['admin'])) {
+        <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
+          Master Data
+          <span class="chev" [class.rot]="masterOpen()">›</span>
+        </button>
+        <div class="group" [class.open]="masterOpen()">
+          <div class="group-inner">
+            <a
+              class="nav-item"
+              routerLink="/master/style-bom"
+              routerLinkActive="active"
+              (click)="closeSidebar()"
+              ><span class="dot"></span> Style &amp; BOM</a
+            >
+          </div>
         </div>
-      </div>
+      }
 
-      <button type="button" class="group-head" (click)="opsOpen.set(!opsOpen())">
-        Operasional
-        <span class="chev" [class.rot]="opsOpen()">›</span>
-      </button>
-      <div class="group" [class.open]="opsOpen()">
-        <div class="group-inner">
-          <a
-            class="nav-item"
-            routerLink="/operasional/order"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Order &amp; Style</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/barang-masuk"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Barang Masuk</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/gudang-bahan"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Gudang Bahan</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/cutting"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Cutting</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/produksi"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Produksi</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/finishing-qc"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Finishing &amp; QC</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/gudang-fg"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Gudang FG</a
-          >
-          <a
-            class="nav-item"
-            routerLink="/operasional/barang-sisa"
-            routerLinkActive="active"
-            (click)="closeSidebar()"
-            ><span class="dot"></span> Barang Sisa</a
-          >
+      @if (profile.canAccess(['admin', 'gudang', 'produksi'])) {
+        <button type="button" class="group-head" (click)="opsOpen.set(!opsOpen())">
+          Operasional
+          <span class="chev" [class.rot]="opsOpen()">›</span>
+        </button>
+        <div class="group" [class.open]="opsOpen()">
+          <div class="group-inner">
+            @if (profile.canAccess(['admin', 'gudang', 'produksi'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/order"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Order &amp; Style</a
+              >
+            }
+            @if (profile.canAccess(['admin', 'gudang'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/barang-masuk"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Barang Masuk</a
+              >
+              <a
+                class="nav-item"
+                routerLink="/operasional/gudang-bahan"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Gudang Bahan</a
+              >
+            }
+            @if (profile.canAccess(['admin', 'produksi'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/cutting"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Cutting</a
+              >
+              <a
+                class="nav-item"
+                routerLink="/operasional/produksi"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Produksi</a
+              >
+              <a
+                class="nav-item"
+                routerLink="/operasional/finishing-qc"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Finishing &amp; QC</a
+              >
+            }
+            @if (profile.canAccess(['admin', 'gudang'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/gudang-fg"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Gudang FG</a
+              >
+              <a
+                class="nav-item"
+                routerLink="/operasional/barang-sisa"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Barang Sisa</a
+              >
+            }
+          </div>
         </div>
-      </div>
+      }
     </nav>
 
     <div class="user-box">
       <div class="avatar">{{ userEmail().charAt(0).toUpperCase() }}</div>
       <div class="user-meta">
         <span class="user-email">{{ userEmail() }}</span>
+        <span class="user-role">{{ profile.role() ?? '…' }}</span>
         <button type="button" class="logout" (click)="onLogout()">Keluar</button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Login } from './login/login';
 import { Dashboard } from './dashboard/dashboard';
 import { Shell } from './shell/shell';
 import { authGuard } from './auth-guard';
+import { roleGuard } from './role-guard';
 import { StyleBom } from './style-bom/style-bom';
 import { Orders } from './orders/orders';
 import { GoodsIn } from './goods-in/goods-in';
@@ -22,15 +23,51 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: Dashboard },
-      { path: 'master/style-bom', component: StyleBom },
-      { path: 'operasional/order', component: Orders },
-      { path: 'operasional/barang-masuk', component: GoodsIn },
-      { path: 'operasional/gudang-bahan', component: MaterialStock },
-      { path: 'operasional/cutting', component: Cutting },
-      { path: 'operasional/produksi', component: Production },
-      { path: 'operasional/finishing-qc', component: FinishingQc },
-      { path: 'operasional/gudang-fg', component: FinishedGoods },
-      { path: 'operasional/barang-sisa', component: Leftover },
+      {
+        path: 'master/style-bom',
+        component: StyleBom,
+        canActivate: [roleGuard(['admin'])],
+      },
+      {
+        path: 'operasional/order',
+        component: Orders,
+        canActivate: [roleGuard(['admin', 'gudang', 'produksi'])],
+      },
+      {
+        path: 'operasional/barang-masuk',
+        component: GoodsIn,
+        canActivate: [roleGuard(['admin', 'gudang'])],
+      },
+      {
+        path: 'operasional/gudang-bahan',
+        component: MaterialStock,
+        canActivate: [roleGuard(['admin', 'gudang'])],
+      },
+      {
+        path: 'operasional/cutting',
+        component: Cutting,
+        canActivate: [roleGuard(['admin', 'produksi'])],
+      },
+      {
+        path: 'operasional/produksi',
+        component: Production,
+        canActivate: [roleGuard(['admin', 'produksi'])],
+      },
+      {
+        path: 'operasional/finishing-qc',
+        component: FinishingQc,
+        canActivate: [roleGuard(['admin', 'produksi'])],
+      },
+      {
+        path: 'operasional/gudang-fg',
+        component: FinishedGoods,
+        canActivate: [roleGuard(['admin', 'gudang'])],
+      },
+      {
+        path: 'operasional/barang-sisa',
+        component: Leftover,
+        canActivate: [roleGuard(['admin', 'gudang'])],
+      },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

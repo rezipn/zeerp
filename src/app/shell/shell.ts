@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { animate, stagger } from 'animejs';
 import { supabase } from '../supabase';
 import { CommandPalette } from '../command-palette/command-palette';
+import { ProfileService } from '../profile.service';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommandPalette],
@@ -12,6 +13,7 @@ import { CommandPalette } from '../command-palette/command-palette';
 })
 export class Shell implements OnInit, AfterViewInit {
   private router = inject(Router);
+  profile = inject(ProfileService);
 
   userEmail = signal('');
   sidebarOpen = signal(false);
@@ -35,6 +37,7 @@ export class Shell implements OnInit, AfterViewInit {
   async ngOnInit() {
     const { data } = await supabase.auth.getSession();
     this.userEmail.set(data.session?.user.email ?? '');
+    await this.profile.loadRole();
   }
 
   ngAfterViewInit() {
