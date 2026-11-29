@@ -15,40 +15,44 @@ ERP garment berbasis web untuk **PT Jumpwin Sports Indonesia** — mengelola alu
 
 Akun demo:
 
-| Email | Password |
-|---|---|
+| Email             | Password  |
+| ----------------- | --------- |
 | reziipn@gmail.com | rezipn123 | ZeeRp240401! |
 
 ## ✨ Fitur
 
-| Modul | Keterangan | Status |
-|---|---|---|
-| 🔐 Login & Auth | Supabase Auth + route guard, login animasi interaktif (Anime.js) | ✅ |
-| 📋 Master Data — Style & BOM | Style, bahan, resep bahan per pcs (BOM), tambah/hapus item | ✅ |
-| 🧾 Order & Style | Order per buyer & style, qty, rincian ukuran, target selesai | ✅ |
-| 📦 Barang Masuk | Penerimaan bahan dari supplier, stok bertambah otomatis via ledger | ✅ |
-| 🏭 Gudang Bahan | Stok per bahan dari ledger mutasi + kartu stok per bahan | ✅ |
-| ✂️ Cutting | Bahan terpakai, hasil panel, sisa bahan kembali, stok panel per order | ✅ |
-| 🧵 Produksi | Hasil sewing, panel & aksesoris terpotong otomatis dari BOM, masuk WIP | ✅ |
-| ✅ Finishing & QC | Hasil QC lulus/reject/repair — lulus ke Gudang FG, reject ke Barang Sisa | ✅ |
-| 📦 Gudang FG | Stok finish good siap kirim + pencatatan pengiriman per order | ✅ |
-| ♻️ Barang Sisa | Stok reject per order + pengeluaran (jual/pakai ulang/buang) | ✅ |
-| 📊 Dashboard KPI | Kartu ringkasan, progres per order, chart animasi (ECharts) | ✅ |
-| ⌘K Pencarian Cepat | Command palette ke semua halaman | ⏳ |
-| 👥 Role Pengguna | Admin, gudang, produksi, viewer — menu & RLS per role | ⏳ |
+| Modul                        | Keterangan                                                               | Status |
+| ---------------------------- | ------------------------------------------------------------------------ | ------ |
+| 🔐 Login & Auth              | Supabase Auth + route guard, login animasi interaktif (Anime.js)         | ✅     |
+| 📋 Master Data — Style & BOM | Style, bahan, resep bahan per pcs (BOM), tambah/hapus item               | ✅     |
+| 🧾 Order & Style             | Order per buyer & style, qty, rincian ukuran, target selesai             | ✅     |
+| 📦 Barang Masuk              | Penerimaan bahan dari supplier, stok bertambah otomatis via ledger       | ✅     |
+| 🏭 Gudang Bahan              | Stok per bahan dari ledger mutasi + kartu stok per bahan                 | ✅     |
+| ✂️ Cutting                   | Bahan terpakai, hasil panel, sisa bahan kembali, stok panel per order    | ✅     |
+| 🧵 Produksi                  | Hasil sewing, panel & aksesoris terpotong otomatis dari BOM, masuk WIP   | ✅     |
+| ✅ Finishing & QC            | Hasil QC lulus/reject/repair — lulus ke Gudang FG, reject ke Barang Sisa | ✅     |
+| 📦 Gudang FG                 | Stok finish good siap kirim + pencatatan pengiriman per order            | ✅     |
+| ♻️ Barang Sisa               | Stok reject per order + pengeluaran (jual/pakai ulang/buang)             | ✅     |
+| 📊 Dashboard KPI             | Kartu ringkasan, progres per order, chart animasi (ECharts)              | ✅     |
+| ⌘K Pencarian Cepat           | Command palette ke semua halaman                                         | ✅     |
+| 👥 Role Pengguna             | Admin, gudang, produksi, viewer — menu & RLS per role                    | ⏳     |
 
 ## 🖼️ Screenshot
 
 ### Style & BOM — Master Data
+
 ![Style & BOM](docs/screenshots/style-bom.png)
 
 ### Barang Masuk — Penerimaan Bahan
+
 ![Barang Masuk](docs/screenshots/barang-masuk.png)
 
 ### Gudang Bahan — Stok & Kartu Stok
+
 ![Gudang Bahan](docs/screenshots/gudang-bahan.png)
 
 ### Cutting — Pemotongan Bahan
+
 ![Cutting](docs/screenshots/cutting.png)
 
 ## 🛠️ Tech Stack
