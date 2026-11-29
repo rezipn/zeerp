@@ -1,12 +1,24 @@
-import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { animate } from 'animejs';
+import { ProfileService, Role } from '../profile.service';
 
 interface PaletteItem {
   label: string;
   route: string;
   group: string;
   keywords: string;
+  roles: Role[];
 }
 
 @Component({
@@ -16,6 +28,7 @@ interface PaletteItem {
 })
 export class CommandPalette implements OnInit {
   private router = inject(Router);
+  private profile = inject(ProfileService);
 
   closed = output<void>();
 
@@ -25,23 +38,87 @@ export class CommandPalette implements OnInit {
   selectedIndex = signal(0);
 
   items: PaletteItem[] = [
-    { label: 'Dashboard', route: '/dashboard', group: 'Umum', keywords: 'ringkasan kpi chart home' },
-    { label: 'Style & BOM', route: '/master/style-bom', group: 'Master Data', keywords: 'style bahan bom resep master' },
-    { label: 'Order & Style', route: '/operasional/order', group: 'Operasional', keywords: 'order buyer pesanan' },
-    { label: 'Barang Masuk', route: '/operasional/barang-masuk', group: 'Operasional', keywords: 'penerimaan supplier masuk beli' },
-    { label: 'Gudang Bahan', route: '/operasional/gudang-bahan', group: 'Operasional', keywords: 'stok bahan kartu stok gudang' },
-    { label: 'Cutting', route: '/operasional/cutting', group: 'Operasional', keywords: 'potong panel cutting' },
-    { label: 'Produksi', route: '/operasional/produksi', group: 'Operasional', keywords: 'sewing jahit produksi wip' },
-    { label: 'Finishing & QC', route: '/operasional/finishing-qc', group: 'Operasional', keywords: 'qc finishing periksa reject lulus' },
-    { label: 'Gudang FG', route: '/operasional/gudang-fg', group: 'Operasional', keywords: 'finish good kirim pengiriman fg' },
-    { label: 'Barang Sisa', route: '/operasional/barang-sisa', group: 'Operasional', keywords: 'sisa reject buang jual' },
+    {
+      label: 'Dashboard',
+      route: '/dashboard',
+      group: 'Umum',
+      keywords: 'ringkasan kpi chart home',
+      roles: ['admin', 'gudang', 'produksi', 'viewer'],
+    },
+    {
+      label: 'Style & BOM',
+      route: '/master/style-bom',
+      group: 'Master Data',
+      keywords: 'style bahan bom resep master',
+      roles: ['admin'],
+    },
+    {
+      label: 'Order & Style',
+      route: '/operasional/order',
+      group: 'Operasional',
+      keywords: 'order buyer pesanan',
+      roles: ['admin', 'gudang', 'produksi'],
+    },
+    {
+      label: 'Barang Masuk',
+      route: '/operasional/barang-masuk',
+      group: 'Operasional',
+      keywords: 'penerimaan supplier masuk beli',
+      roles: ['admin', 'gudang'],
+    },
+    {
+      label: 'Gudang Bahan',
+      route: '/operasional/gudang-bahan',
+      group: 'Operasional',
+      keywords: 'stok bahan kartu stok gudang',
+      roles: ['admin', 'gudang'],
+    },
+    {
+      label: 'Cutting',
+      route: '/operasional/cutting',
+      group: 'Operasional',
+      keywords: 'potong panel cutting',
+      roles: ['admin', 'produksi'],
+    },
+    {
+      label: 'Produksi',
+      route: '/operasional/produksi',
+      group: 'Operasional',
+      keywords: 'sewing jahit produksi wip',
+      roles: ['admin', 'produksi'],
+    },
+    {
+      label: 'Finishing & QC',
+      route: '/operasional/finishing-qc',
+      group: 'Operasional',
+      keywords: 'qc finishing periksa reject lulus',
+      roles: ['admin', 'produksi'],
+    },
+    {
+      label: 'Gudang FG',
+      route: '/operasional/gudang-fg',
+      group: 'Operasional',
+      keywords: 'finish good kirim pengiriman fg',
+      roles: ['admin', 'gudang'],
+    },
+    {
+      label: 'Barang Sisa',
+      route: '/operasional/barang-sisa',
+      group: 'Operasional',
+      keywords: 'sisa reject buang jual',
+      roles: ['admin', 'gudang'],
+    },
   ];
 
   filtered = computed(() => {
+    const allowed = this.items.filter((i) => this.profile.canAccess(i.roles));
     const q = this.query().trim().toLowerCase();
-    if (!q) return this.items;
-    return this.items.filter(
-      (i) => i.label.toLowerCase().includes(q) || i.keywords.includes(q) || i.group.toLowerCase().includes(q)
+    if (!q) return allowed;
+    return allowed.filter(
+      (i) =>
+        i.label.toLowerCase().includes(q) ||
+        i.keywords.includes(q) ||
+        i.group.toLowerCase().includes(q),
     );
   });
 
@@ -84,9 +161,7 @@ export class CommandPalette implements OnInit {
 
   scrollSelected() {
     requestAnimationFrame(() => {
-      document
-        .querySelector('.palette-item.selected')
-        ?.scrollIntoView({ block: 'nearest' });
+      document.querySelector('.palette-item.selected')?.scrollIntoView({ block: 'nearest' });
     });
   }
 
