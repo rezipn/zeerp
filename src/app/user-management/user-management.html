@@ -1,0 +1,74 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Kelola User</h1>
+      <p>Atur role setiap user — perubahan berlaku pada login berikutnya.</p>
+    </div>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    <section class="panel">
+      <h2>Daftar User</h2>
+      @if (profiles().length === 0) {
+        <p class="muted">Belum ada user.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Nama</th>
+                <th>Role</th>
+                <th>Terdaftar</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of profiles(); track p.id) {
+                <tr>
+                  <td>
+                    {{ p.email }}
+                    @if (p.id === myId()) {
+                      <span class="badge">kamu</span>
+                    }
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="nama-input"
+                      placeholder="Nama…"
+                      [value]="p.nama ?? ''"
+                      (blur)="onNamaBlur(p, $event)"
+                    />
+                  </td>
+                  <td>
+                    <select
+                      class="role-select"
+                      [value]="p.role"
+                      [disabled]="p.id === myId() || savingId() === p.id"
+                      (change)="onRoleChange(p, $event)"
+                    >
+                      @for (r of roles; track r.value) {
+                        <option [value]="r.value">{{ r.label }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>{{ formatDate(p.created_at) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">
+          Role akunmu sendiri tidak bisa diubah dari sini (pengaman agar tidak terkunci).
+          User baru otomatis menjadi Viewer — naikkan role-nya dari halaman ini.
+        </p>
+      }
+    </section>
+  }
+</div>

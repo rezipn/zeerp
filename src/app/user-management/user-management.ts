@@ -1,0 +1,98 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { supabase } from '../supabase';
+import { Loader } from '../loader/loader';
+import { Role } from '../profile.service';
+
+interface ProfileRow {
+  id: string;
+  email: string;
+  nama: string | null;
+  role: Role;
+  created_at: string;
+}
+
+@Component({
+  selector: 'app-user-management',
+  imports: [Loader],
+  styleUrl: './user-management.scss',
+  templateUrl: './user-management.html',
+})
+export class UserManagement implements OnInit {
+  loading = signal(true);
+  errorMsg = signal('');
+  profiles = signal<ProfileRow[]>([]);
+  myId = signal('');
+  savingId = signal('');
+
+  roles: { value: Role; label: string }[] = [
+    { value: 'admin', label: 'Admin' },
+    { value: 'gudang', label: 'Gudang' },
+    { value: 'produksi', label: 'Produksi' },
+    { value: 'viewer', label: 'Viewer' },
+  ];
+
+  async ngOnInit() {
+    const { data: sessionData } = await supabase.auth.getSession();
+    this.myId.set(sessionData.session?.user.id ?? '');
+    await this.load();
+  }
+
+  async load() {
+    this.loading.set(true);
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, email, nama, role, created_at')
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      this.errorMsg.set('Gagal memuat daftar user: ' + error.message);
+    } else {
+      this.profiles.set((data ?? []) as ProfileRow[]);
+    }
+    this.loading.set(false);
+  }
+
+  async onRoleChange(row: ProfileRow, event: Event) {
+    const newRole = (event.target as HTMLSelectElement).value as Role;
+    if (newRole === row.role) return;
+
+    this.savingId.set(row.id);
+    const { error } = await supabase.from('profiles').update({ role: newRole }).eq('id', row.id);
+
+    if (error) {
+      this.errorMsg.set('Gagal mengubah role: ' + error.message);
+      await this.load();
+    } else {
+      this.profiles.update((list) =>
+        list.map((p) => (p.id === row.id ? { ...p, role: newRole } : p)),
+      );
+    }
+    this.savingId.set('');
+  }
+
+  async onNamaBlur(row: ProfileRow, event: Event) {
+    const nama = (event.target as HTMLInputElement).value.trim();
+    if (nama === (row.nama ?? '')) return;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ nama: nama || null })
+      .eq('id', row.id);
+
+    if (error) {
+      this.errorMsg.set('Gagal menyimpan nama: ' + error.message);
+    } else {
+      this.profiles.update((list) =>
+        list.map((p) => (p.id === row.id ? { ...p, nama: nama || null } : p)),
+      );
+    }
+  }
+
+  formatDate(iso: string): string {
+    return new Date(iso).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+}

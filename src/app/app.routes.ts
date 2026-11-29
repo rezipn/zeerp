@@ -13,6 +13,7 @@ import { Production } from './production/production';
 import { FinishingQc } from './finishing-qc/finishing-qc';
 import { FinishedGoods } from './finished-goods/finished-goods';
 import { Leftover } from './leftover/leftover';
+import { UserManagement } from './user-management/user-management';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -67,6 +68,11 @@ export const routes: Routes = [
         path: 'operasional/barang-sisa',
         component: Leftover,
         canActivate: [roleGuard(['admin', 'gudang'])],
+      },
+      {
+        path: 'admin/users',
+        component: UserManagement,
+        canActivate: [roleGuard(['admin'])],
       },
     ],
   },

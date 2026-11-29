@@ -53,6 +53,13 @@ export class CommandPalette implements OnInit {
       roles: ['admin'],
     },
     {
+      label: 'Kelola User',
+      route: '/admin/users',
+      group: 'Master Data',
+      keywords: 'user pengguna role admin akun kelola',
+      roles: ['admin'],
+    },
+    {
       label: 'Order & Style',
       route: '/operasional/order',
       group: 'Operasional',
