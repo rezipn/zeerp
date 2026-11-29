@@ -143,3 +143,35 @@ table {
   font-size: 12px;
   color: rgba(242, 246, 252, 0.5);
 }
+
+@media (max-width: 860px) {
+  table {
+    th,
+    td {
+      padding: 8px 8px;
+    }
+
+    th:nth-child(4),
+    td:nth-child(4) {
+      display: none;
+    }
+  }
+
+  .nama-input {
+    width: 110px;
+  }
+
+  .role-select {
+    width: 118px;
+  }
+  td:first-child {
+    font-size: 12.5px;
+    line-height: 1.5;
+    word-break: break-all;
+  }
+
+  .badge {
+    margin-left: 0;
+    margin-top: 5px;
+  }
+}
