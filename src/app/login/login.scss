@@ -286,16 +286,31 @@
 }
 
 @media (max-width: 720px) {
-  .card {
-    flex-direction: column;
+  .bg {
+    padding: 16px;
+    min-height: 100dvh;
   }
 
-  .stage svg {
-    max-width: 340px;
+  .card {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .stage {
+    padding: 20px 12px 0;
+
+    svg {
+      max-width: 250px;
+    }
   }
 
   .form-side {
-    padding: 28px 24px 32px;
+    padding: 10px 24px 28px;
+    gap: 14px;
+
+    h1 {
+      font-size: 30px;
+    }
   }
 }
 
