@@ -32,6 +32,18 @@ interface PoRow {
   catatan: string | null;
   created_at: string;
   suppliers: Supplier | null;
+  pph22: boolean;
+  pph22_persen: number;
+  pph22_nominal: number;
+  pph23: boolean;
+  pph23_persen: number;
+  pph23_nominal: number;
+  pph42: boolean;
+  pph42_persen: number;
+  pph42_nominal: number;
+  bea_masuk: boolean;
+  bea_masuk_persen: number;
+  bea_masuk_nominal: number;
 }
 
 interface PoItemRow {
@@ -98,9 +110,20 @@ export class PurchaseOrders implements OnInit {
   fMataUang = signal('IDR');
   fPpn = signal(true);
   fPpnPersen = signal('11');
+  fPph22 = signal(false);
+  fPph22Persen = signal('2,5');
+  fPph23 = signal(false);
+  fPph23Persen = signal('2');
+  fPph42 = signal(false);
+  fPph42Persen = signal('10');
+  fBeaMasuk = signal(false);
+  fBeaMasukPersen = signal('0');
   fCatatan = signal('');
   items = signal<ItemDraft[]>([]);
   pickMaterialId = signal('');
+
+  // Ikon info pajak yang sedang terbuka
+  infoOpen = signal('');
 
   // Cetak
   printPo = signal<PoRow | null>(null);
@@ -130,7 +153,43 @@ export class PurchaseOrders implements OnInit {
     return (this.subtotal() * persen) / 100;
   });
 
-  total = computed(() => this.subtotal() + this.pajak());
+  pph22Nominal = computed(() => {
+    if (!this.fPph22()) return 0;
+    const persen = this.parseNum(this.fPph22Persen()) ?? 0;
+    return (this.subtotal() * persen) / 100;
+  });
+
+  pph23Nominal = computed(() => {
+    if (!this.fPph23()) return 0;
+    const persen = this.parseNum(this.fPph23Persen()) ?? 0;
+    return (this.subtotal() * persen) / 100;
+  });
+
+  pph42Nominal = computed(() => {
+    if (!this.fPph42()) return 0;
+    const persen = this.parseNum(this.fPph42Persen()) ?? 0;
+    return (this.subtotal() * persen) / 100;
+  });
+
+  beaMasukNominal = computed(() => {
+    if (!this.fBeaMasuk()) return 0;
+    const persen = this.parseNum(this.fBeaMasukPersen()) ?? 0;
+    return (this.subtotal() * persen) / 100;
+  });
+
+  total = computed(
+    () =>
+      this.subtotal() +
+      this.pajak() +
+      this.pph22Nominal() +
+      this.beaMasukNominal() -
+      this.pph23Nominal() -
+      this.pph42Nominal()
+  );
+
+  toggleInfo(key: string) {
+    this.infoOpen.update((v) => (v === key ? '' : key));
+  }
 
   async ngOnInit() {
     const [posRes, suppliersRes, materialsRes, settingsRes] = await Promise.all([
@@ -205,18 +264,18 @@ export class PurchaseOrders implements OnInit {
   }
 
   addItemFromMaterial() {
-  const m = this.materials().find((x) => x.id === this.pickMaterialId());
-  if (!m) return;
-  const newItem = { ...this.blankItem(), materialId: m.id, kode: m.kode, nama: m.nama, satuan: m.satuan };
-  this.items.update((list) => {
-    const blankIdx = list.findIndex((it) => !it.nama.trim() && !it.kode.trim());
-    if (blankIdx >= 0) {
-      return list.map((it, i) => (i === blankIdx ? newItem : it));
-    }
-    return [...list, newItem];
-  });
-  this.pickMaterialId.set('');
-}
+    const m = this.materials().find((x) => x.id === this.pickMaterialId());
+    if (!m) return;
+    const newItem = { ...this.blankItem(), materialId: m.id, kode: m.kode, nama: m.nama, satuan: m.satuan };
+    this.items.update((list) => {
+      const blankIdx = list.findIndex((it) => !it.nama.trim() && !it.kode.trim());
+      if (blankIdx >= 0) {
+        return list.map((it, i) => (i === blankIdx ? newItem : it));
+      }
+      return [...list, newItem];
+    });
+    this.pickMaterialId.set('');
+  }
 
   addManualItem() {
     this.items.update((list) => [...list, this.blankItem()]);
@@ -292,6 +351,18 @@ export class PurchaseOrders implements OnInit {
           pajak: this.pajak(),
           total: this.total(),
           catatan: this.fCatatan().trim() || null,
+          pph22: this.fPph22(),
+          pph22_persen: this.fPph22() ? this.parseNum(this.fPph22Persen()) ?? 2.5 : 0,
+          pph22_nominal: this.pph22Nominal(),
+          pph23: this.fPph23(),
+          pph23_persen: this.fPph23() ? this.parseNum(this.fPph23Persen()) ?? 2 : 0,
+          pph23_nominal: this.pph23Nominal(),
+          pph42: this.fPph42(),
+          pph42_persen: this.fPph42() ? this.parseNum(this.fPph42Persen()) ?? 10 : 0,
+          pph42_nominal: this.pph42Nominal(),
+          bea_masuk: this.fBeaMasuk(),
+          bea_masuk_persen: this.fBeaMasuk() ? this.parseNum(this.fBeaMasukPersen()) ?? 0 : 0,
+          bea_masuk_nominal: this.beaMasukNominal(),
         })
         .select('*, suppliers(nama, kontak, alamat)')
         .single();
@@ -339,6 +410,14 @@ export class PurchaseOrders implements OnInit {
     this.fMataUang.set('IDR');
     this.fPpn.set(true);
     this.fPpnPersen.set('11');
+    this.fPph22.set(false);
+    this.fPph22Persen.set('2,5');
+    this.fPph23.set(false);
+    this.fPph23Persen.set('2');
+    this.fPph42.set(false);
+    this.fPph42Persen.set('10');
+    this.fBeaMasuk.set(false);
+    this.fBeaMasukPersen.set('0');
     this.fCatatan.set('');
     this.items.set([]);
     this.showForm.set(false);
@@ -373,32 +452,32 @@ export class PurchaseOrders implements OnInit {
   }
 
   onFileSelected(event: Event, target: 'logo' | 'ttd1' | 'ttd2') {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const maxW = target === 'logo' ? 600 : 500;
-      const scale = Math.min(1, maxW / img.width);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      if (target === 'logo') this.sLogo.set(dataUrl);
-      if (target === 'ttd1') this.sTtd1Gambar.set(dataUrl);
-      if (target === 'ttd2') this.sTtd2Gambar.set(dataUrl);
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = target === 'logo' ? 600 : 500;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        if (target === 'logo') this.sLogo.set(dataUrl);
+        if (target === 'ttd1') this.sTtd1Gambar.set(dataUrl);
+        if (target === 'ttd2') this.sTtd2Gambar.set(dataUrl);
+      };
+      img.src = String(reader.result ?? '');
     };
-    img.src = String(reader.result ?? '');
-  };
-  reader.readAsDataURL(file);
-}
+    reader.readAsDataURL(file);
+  }
 
   async saveSettings() {
     this.savingSettings.set(true);

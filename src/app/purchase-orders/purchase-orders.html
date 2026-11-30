@@ -114,15 +114,7 @@
               <option value="USD">US Dollar (USD)</option>
             </select>
           </label>
-          <label class="check-label">
-            <span>PPN</span>
-            <span class="check-row">
-              <input type="checkbox" [checked]="fPpn()" (change)="fPpn.set($any($event.target).checked)" />
-              <input type="text" inputmode="decimal" class="ppn-input" [value]="fPpnPersen()" [disabled]="!fPpn()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPpnPersen.set($any($event.target).value)" />
-              <span>%</span>
-            </span>
-          </label>
-          <label>
+          <label class="span-2">
             Catatan
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
@@ -175,12 +167,108 @@
           </table>
         </div>
 
+        <div class="tax-box">
+          <h3>Pajak &amp; Potongan</h3>
+
+          <div class="tax-row">
+            <label class="tax-check">
+              <input type="checkbox" [checked]="fPpn()" (change)="fPpn.set($any($event.target).checked)" />
+              <span>PPN</span>
+            </label>
+            <span class="tax-rate">
+              <input type="text" inputmode="decimal" [value]="fPpnPersen()" [disabled]="!fPpn()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPpnPersen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+            <button type="button" class="info-btn" (click)="toggleInfo('ppn')" aria-label="Info PPN">i</button>
+            <span class="tax-nominal">{{ formatMoney(pajak(), fMataUang()) }}</span>
+          </div>
+          @if (infoOpen() === 'ppn') {
+            <p class="tax-info">Pajak Pertambahan Nilai atas pembelian barang/jasa. Tarif efektif 11% (nominal 12% × DPP 11/12). Untuk bahan yang masuk Kawasan Berikat, PPN tidak dipungut (faktur pajak kode 07) — matikan toggle ini untuk pembelian bahan produksi.</p>
+          }
+
+          <div class="tax-row">
+            <label class="tax-check">
+              <input type="checkbox" [checked]="fPph22()" (change)="fPph22.set($any($event.target).checked)" />
+              <span>PPh 22 Impor</span>
+            </label>
+            <span class="tax-rate">
+              <input type="text" inputmode="decimal" [value]="fPph22Persen()" [disabled]="!fPph22()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPph22Persen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+            <button type="button" class="info-btn" (click)="toggleInfo('pph22')" aria-label="Info PPh 22 Impor">i</button>
+            <span class="tax-nominal">{{ formatMoney(pph22Nominal(), fMataUang()) }}</span>
+          </div>
+          @if (infoOpen() === 'pph22') {
+            <p class="tax-info">Pajak penghasilan atas impor barang: 2,5% dari nilai impor (punya API) atau 7,5% (non-API). Untuk bahan produksi yang masuk Kawasan Berikat, PPh 22 impor tidak dipungut.</p>
+          }
+
+          <div class="tax-row">
+            <label class="tax-check">
+              <input type="checkbox" [checked]="fBeaMasuk()" (change)="fBeaMasuk.set($any($event.target).checked)" />
+              <span>Bea Masuk</span>
+            </label>
+            <span class="tax-rate">
+              <input type="text" inputmode="decimal" [value]="fBeaMasukPersen()" [disabled]="!fBeaMasuk()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fBeaMasukPersen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+            <button type="button" class="info-btn" (click)="toggleInfo('bea')" aria-label="Info Bea Masuk">i</button>
+            <span class="tax-nominal">{{ formatMoney(beaMasukNominal(), fMataUang()) }}</span>
+          </div>
+          @if (infoOpen() === 'bea') {
+            <p class="tax-info">Pungutan kepabeanan atas barang impor, besarnya tergantung kode HS barang. Di Kawasan Berikat bea masuk ditangguhkan selama barang diolah lalu diekspor.</p>
+          }
+
+          <div class="tax-row">
+            <label class="tax-check">
+              <input type="checkbox" [checked]="fPph23()" (change)="fPph23.set($any($event.target).checked)" />
+              <span>Potongan PPh 23</span>
+            </label>
+            <span class="tax-rate">
+              <input type="text" inputmode="decimal" [value]="fPph23Persen()" [disabled]="!fPph23()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPph23Persen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+            <button type="button" class="info-btn" (click)="toggleInfo('pph23')" aria-label="Info PPh 23">i</button>
+            <span class="tax-nominal minus">− {{ formatMoney(pph23Nominal(), fMataUang()) }}</span>
+          </div>
+          @if (infoOpen() === 'pph23') {
+            <p class="tax-info">Potongan atas pembayaran jasa (maklon/subkontrak, freight, jasa lainnya) sebesar 2% dari nilai jasa. Dipotong dari pembayaran ke supplier, sehingga mengurangi total bayar.</p>
+          }
+
+          <div class="tax-row">
+            <label class="tax-check">
+              <input type="checkbox" [checked]="fPph42()" (change)="fPph42.set($any($event.target).checked)" />
+              <span>Potongan PPh 4 ayat 2</span>
+            </label>
+            <span class="tax-rate">
+              <input type="text" inputmode="decimal" [value]="fPph42Persen()" [disabled]="!fPph42()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPph42Persen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+            <button type="button" class="info-btn" (click)="toggleInfo('pph42')" aria-label="Info PPh 4 ayat 2">i</button>
+            <span class="tax-nominal minus">− {{ formatMoney(pph42Nominal(), fMataUang()) }}</span>
+          </div>
+          @if (infoOpen() === 'pph42') {
+            <p class="tax-info">Pajak final atas sewa tanah dan/atau bangunan sebesar 10% dari nilai sewa. Dipotong dari pembayaran sewa, sehingga mengurangi total bayar.</p>
+          }
+        </div>
+
         <div class="totals">
           <div><span>Subtotal</span><strong>{{ formatMoney(subtotal(), fMataUang()) }}</strong></div>
           @if (fPpn()) {
             <div><span>PPN {{ fPpnPersen() }}%</span><strong>{{ formatMoney(pajak(), fMataUang()) }}</strong></div>
           }
-          <div class="grand"><span>Total</span><strong>{{ formatMoney(total(), fMataUang()) }}</strong></div>
+          @if (fPph22()) {
+            <div><span>PPh 22 Impor {{ fPph22Persen() }}%</span><strong>{{ formatMoney(pph22Nominal(), fMataUang()) }}</strong></div>
+          }
+          @if (fBeaMasuk()) {
+            <div><span>Bea Masuk {{ fBeaMasukPersen() }}%</span><strong>{{ formatMoney(beaMasukNominal(), fMataUang()) }}</strong></div>
+          }
+          @if (fPph23()) {
+            <div><span>Potongan PPh 23 {{ fPph23Persen() }}%</span><strong>− {{ formatMoney(pph23Nominal(), fMataUang()) }}</strong></div>
+          }
+          @if (fPph42()) {
+            <div><span>Potongan PPh 4(2) {{ fPph42Persen() }}%</span><strong>− {{ formatMoney(pph42Nominal(), fMataUang()) }}</strong></div>
+          }
+          <div class="grand"><span>Total Bayar</span><strong>{{ formatMoney(total(), fMataUang()) }}</strong></div>
         </div>
 
         <button type="button" class="btn-primary btn-save" (click)="savePo()" [disabled]="saving() || items().length === 0">
@@ -303,7 +391,21 @@
     <table class="po-summary">
       <tbody>
         <tr><td>SUBTOTAL</td><td class="num">{{ formatMoney(printPo()!.subtotal, printPo()!.mata_uang) }}</td></tr>
-        <tr><td>TAX</td><td class="num">{{ formatMoney(printPo()!.pajak, printPo()!.mata_uang) }}</td></tr>
+        @if (printPo()!.ppn) {
+          <tr><td>TAX (PPN {{ printPo()!.ppn_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.pajak, printPo()!.mata_uang) }}</td></tr>
+        }
+        @if (printPo()!.pph22) {
+          <tr><td>PPH 22 IMPOR ({{ printPo()!.pph22_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.pph22_nominal, printPo()!.mata_uang) }}</td></tr>
+        }
+        @if (printPo()!.bea_masuk) {
+          <tr><td>BEA MASUK ({{ printPo()!.bea_masuk_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.bea_masuk_nominal, printPo()!.mata_uang) }}</td></tr>
+        }
+        @if (printPo()!.pph23) {
+          <tr><td>POTONGAN PPH 23 ({{ printPo()!.pph23_persen }}%)</td><td class="num">− {{ formatMoney(printPo()!.pph23_nominal, printPo()!.mata_uang) }}</td></tr>
+        }
+        @if (printPo()!.pph42) {
+          <tr><td>POTONGAN PPH 4(2) ({{ printPo()!.pph42_persen }}%)</td><td class="num">− {{ formatMoney(printPo()!.pph42_nominal, printPo()!.mata_uang) }}</td></tr>
+        }
         <tr class="grand"><td>TOTAL</td><td class="num">{{ formatMoney(printPo()!.total, printPo()!.mata_uang) }}</td></tr>
       </tbody>
     </table>
