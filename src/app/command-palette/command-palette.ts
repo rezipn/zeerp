@@ -67,6 +67,13 @@ export class CommandPalette implements OnInit {
       roles: ['admin', 'gudang', 'produksi'],
     },
     {
+  label: 'Pembelian',
+  route: '/operasional/pembelian',
+  group: 'Operasional',
+  keywords: 'po purchase order beli supplier pembelian',
+  roles: ['admin', 'gudang'],
+},
+    {
       label: 'Barang Masuk',
       route: '/operasional/barang-masuk',
       group: 'Operasional',

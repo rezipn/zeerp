@@ -14,6 +14,7 @@ import { FinishingQc } from './finishing-qc/finishing-qc';
 import { FinishedGoods } from './finished-goods/finished-goods';
 import { Leftover } from './leftover/leftover';
 import { UserManagement } from './user-management/user-management';
+import { PurchaseOrders } from './purchase-orders/purchase-orders';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -33,6 +34,11 @@ export const routes: Routes = [
         path: 'operasional/order',
         component: Orders,
         canActivate: [roleGuard(['admin', 'gudang', 'produksi'])],
+      },
+      {
+        path: 'operasional/pembelian',
+        component: PurchaseOrders,
+        canActivate: [roleGuard(['admin', 'gudang'])],
       },
       {
         path: 'operasional/barang-masuk',

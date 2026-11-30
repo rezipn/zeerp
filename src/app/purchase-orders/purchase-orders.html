@@ -1,0 +1,332 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Pembelian</h1>
+      <p>Purchase Order ke supplier — bisa dicetak dengan PPN, Rupiah/USD, dan tanda tangan digital.</p>
+    </div>
+    <div class="head-actions">
+      @if (profile.canAccess(['admin'])) {
+        <button type="button" class="btn-ghost" (click)="toggleSettings()">
+          {{ showSettings() ? 'Tutup Pengaturan' : 'Pengaturan PO' }}
+        </button>
+      }
+      <button type="button" class="btn-primary" (click)="toggleForm()">
+        {{ showForm() ? 'Tutup' : '+ PO Baru' }}
+      </button>
+    </div>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    @if (showSettings()) {
+      <section class="panel po-settings-panel">
+        <h2>Pengaturan Perusahaan &amp; Tanda Tangan</h2>
+        <div class="form-grid form-grid-2">
+          <label>
+            Nama Perusahaan
+            <input type="text" [value]="sNamaPerusahaan()" (input)="sNamaPerusahaan.set($any($event.target).value)" />
+          </label>
+          <label>
+            Telepon
+            <input type="text" [value]="sTelepon()" (input)="sTelepon.set($any($event.target).value)" />
+          </label>
+          <label class="span-2">
+            Alamat
+            <input type="text" [value]="sAlamat()" (input)="sAlamat.set($any($event.target).value)" />
+          </label>
+          <label>
+            Logo Perusahaan
+            <input type="file" accept="image/*" (change)="onFileSelected($event, 'logo')" />
+            @if (sLogo()) {
+              <img class="img-preview logo-preview" [src]="sLogo()" alt="Logo" />
+            }
+          </label>
+          <span></span>
+          <label>
+            Jabatan Penandatangan 1
+            <input type="text" [value]="sTtd1Jabatan()" (input)="sTtd1Jabatan.set($any($event.target).value)" />
+          </label>
+          <label>
+            Nama Penandatangan 1
+            <input type="text" [value]="sTtd1Nama()" (input)="sTtd1Nama.set($any($event.target).value)" />
+          </label>
+          <label>
+            Gambar Tanda Tangan 1
+            <input type="file" accept="image/*" (change)="onFileSelected($event, 'ttd1')" />
+            @if (sTtd1Gambar()) {
+              <img class="img-preview" [src]="sTtd1Gambar()" alt="Tanda tangan 1" />
+            }
+          </label>
+          <span></span>
+          <label>
+            Jabatan Penandatangan 2
+            <input type="text" [value]="sTtd2Jabatan()" (input)="sTtd2Jabatan.set($any($event.target).value)" />
+          </label>
+          <label>
+            Nama Penandatangan 2
+            <input type="text" [value]="sTtd2Nama()" (input)="sTtd2Nama.set($any($event.target).value)" />
+          </label>
+          <label>
+            Gambar Tanda Tangan 2
+            <input type="file" accept="image/*" (change)="onFileSelected($event, 'ttd2')" />
+            @if (sTtd2Gambar()) {
+              <img class="img-preview" [src]="sTtd2Gambar()" alt="Tanda tangan 2" />
+            }
+          </label>
+          <span></span>
+          <button type="button" class="btn-primary" (click)="saveSettings()" [disabled]="savingSettings()">
+            Simpan Pengaturan
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (showForm()) {
+      <section class="panel po-form-panel">
+        <h2>Purchase Order Baru</h2>
+        <div class="form-grid form-grid-2">
+          <label>
+            Tanggal
+            <input type="date" [value]="fTanggal()" (change)="fTanggal.set($any($event.target).value)" />
+          </label>
+          <label>
+            Supplier
+            <select [value]="fSupplierId()" (change)="fSupplierId.set($any($event.target).value)">
+              <option value="">Pilih supplier…</option>
+              @for (s of suppliers(); track s.id) {
+                <option [value]="s.id">{{ s.nama }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Supplier Baru (jika belum ada)
+            <input type="text" placeholder="Nama supplier baru" [value]="fSupplierBaru()" (input)="fSupplierBaru.set($any($event.target).value)" />
+          </label>
+          <label>
+            Mata Uang
+            <select [value]="fMataUang()" (change)="fMataUang.set($any($event.target).value)">
+              <option value="IDR">Rupiah (IDR)</option>
+              <option value="USD">US Dollar (USD)</option>
+            </select>
+          </label>
+          <label class="check-label">
+            <span>PPN</span>
+            <span class="check-row">
+              <input type="checkbox" [checked]="fPpn()" (change)="fPpn.set($any($event.target).checked)" />
+              <input type="text" inputmode="decimal" class="ppn-input" [value]="fPpnPersen()" [disabled]="!fPpn()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fPpnPersen.set($any($event.target).value)" />
+              <span>%</span>
+            </span>
+          </label>
+          <label>
+            Catatan
+            <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
+          </label>
+        </div>
+
+        <div class="items-head">
+          <h3>Item PO</h3>
+          <div class="items-actions">
+            <select [value]="pickMaterialId()" (change)="pickMaterialId.set($any($event.target).value); addItemFromMaterial()">
+              <option value="">Pilih bahan…</option>
+              @for (m of materials(); track m.id) {
+                <option [value]="m.id">{{ m.kode }} — {{ m.nama }}</option>
+              }
+            </select>
+            <button type="button" class="btn-ghost" (click)="addItemFromMaterial()" [disabled]="!pickMaterialId()">+ Dari Bahan</button>
+            <button type="button" class="btn-ghost" (click)="addManualItem()">+ Isi Manual</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama Item</th>
+                <th>Deskripsi</th>
+                <th>Qty</th>
+                <th>Satuan</th>
+                <th>Harga Satuan</th>
+                <th>Jumlah</th>
+                <th>Remarks</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (it of items(); track $index) {
+                <tr>
+                  <td><input type="text" [value]="it.kode" (input)="updateItem($index, 'kode', $any($event.target).value)" /></td>
+                  <td><input type="text" [value]="it.nama" (input)="updateItem($index, 'nama', $any($event.target).value)" /></td>
+                  <td><input type="text" [value]="it.deskripsi" (input)="updateItem($index, 'deskripsi', $any($event.target).value)" /></td>
+                  <td><input type="text" inputmode="decimal" placeholder="0" [value]="it.qty" (focus)="$any($event.target).select()" (input)="onQtyInput($event); updateItem($index, 'qty', $any($event.target).value)" /></td>
+                  <td><input type="text" [value]="it.satuan" (input)="updateItem($index, 'satuan', $any($event.target).value)" /></td>
+                  <td><input type="text" inputmode="decimal" placeholder="0" [value]="it.harga" (focus)="$any($event.target).select()" (input)="onQtyInput($event); updateItem($index, 'harga', $any($event.target).value)" /></td>
+                  <td class="num">{{ formatMoney(itemJumlah(it), fMataUang()) }}</td>
+                  <td><input type="text" [value]="it.remarks" (input)="updateItem($index, 'remarks', $any($event.target).value)" /></td>
+                  <td><button type="button" class="btn-danger" (click)="removeItem($index)">Hapus</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="totals">
+          <div><span>Subtotal</span><strong>{{ formatMoney(subtotal(), fMataUang()) }}</strong></div>
+          @if (fPpn()) {
+            <div><span>PPN {{ fPpnPersen() }}%</span><strong>{{ formatMoney(pajak(), fMataUang()) }}</strong></div>
+          }
+          <div class="grand"><span>Total</span><strong>{{ formatMoney(total(), fMataUang()) }}</strong></div>
+        </div>
+
+        <button type="button" class="btn-primary btn-save" (click)="savePo()" [disabled]="saving() || items().length === 0">
+          Simpan PO
+        </button>
+      </section>
+    }
+
+    <section class="panel">
+      @if (pos().length === 0) {
+        <p class="muted">Belum ada Purchase Order. Buat PO pertama lewat tombol "+ PO Baru".</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No PO</th>
+                <th>Tanggal</th>
+                <th>Supplier</th>
+                <th>Mata Uang</th>
+                <th>Total</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (po of pos(); track po.id) {
+                <tr>
+                  <td class="kode-cell">{{ po.no_po }}</td>
+                  <td>{{ formatDate(po.tanggal) }}</td>
+                  <td>{{ po.suppliers?.nama ?? '-' }}</td>
+                  <td>{{ po.mata_uang }}</td>
+                  <td class="num">{{ formatMoney(po.total, po.mata_uang) }}</td>
+                  <td><button type="button" class="btn-ghost" (click)="openPrint(po)">Cetak</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>
+
+@if (printPo()) {
+  <section class="po-print">
+    <div class="po-head">
+      <div class="po-company">
+        @if (settings()?.logo) {
+          <img class="po-logo" [src]="settings()!.logo" alt="Logo" />
+        }
+        <div>
+          <strong>{{ settings()?.nama_perusahaan ?? 'PT JUMPWIN SPORTS INDONESIA' }}</strong>
+          <div>{{ settings()?.alamat }}</div>
+          <div>{{ settings()?.telepon }}</div>
+        </div>
+      </div>
+      <div class="po-title">
+        <h2>PURCHASE ORDER</h2>
+        <div>Date : {{ formatDate(printPo()!.tanggal) }}</div>
+        <div>Purchase Order No. : {{ printPo()!.no_po }}</div>
+      </div>
+    </div>
+
+    <div class="po-parties">
+      <div class="po-box">
+        <div class="po-box-head">Vendor</div>
+        <div class="po-box-body">
+          <strong>{{ printPo()!.suppliers?.nama ?? '-' }}</strong>
+          <div>{{ printPo()!.suppliers?.alamat }}</div>
+          <div>{{ printPo()!.suppliers?.kontak }}</div>
+        </div>
+      </div>
+      <div class="po-box">
+        <div class="po-box-head">Ship To</div>
+        <div class="po-box-body">
+          <strong>{{ settings()?.nama_perusahaan ?? 'PT JUMPWIN SPORTS INDONESIA' }}</strong>
+          <div>{{ settings()?.alamat }}</div>
+          <div>{{ settings()?.telepon }}</div>
+        </div>
+      </div>
+    </div>
+
+    <table class="po-table">
+      <thead>
+        <tr>
+          <th>ITEM CODE</th>
+          <th>ITEM NAME</th>
+          <th>DESCRIPTION</th>
+          <th>QUANTITY</th>
+          <th>UNIT</th>
+          <th>UNIT PRICE</th>
+          <th>AMOUNT</th>
+          <th>TOTAL AMOUNT</th>
+          <th>Remarks</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (it of printItems(); track it.id) {
+          <tr>
+            <td>{{ it.kode ?? '-' }}</td>
+            <td>{{ it.nama }}</td>
+            <td>{{ it.deskripsi ?? '-' }}</td>
+            <td class="num">{{ formatNum(it.qty) }}</td>
+            <td>{{ it.satuan ?? '-' }}</td>
+            <td class="num">{{ formatMoney(it.harga_satuan, printPo()!.mata_uang) }}</td>
+            <td class="num">{{ formatMoney(it.jumlah, printPo()!.mata_uang) }}</td>
+            <td class="num">{{ formatMoney(printPo()!.ppn ? it.jumlah * (1 + printPo()!.ppn_persen / 100) : it.jumlah, printPo()!.mata_uang) }}</td>
+            <td>{{ it.remarks ?? '-' }}</td>
+          </tr>
+        }
+        <tr class="po-total-row">
+          <td colspan="6">TOTAL</td>
+          <td class="num">{{ formatMoney(printPo()!.subtotal, printPo()!.mata_uang) }}</td>
+          <td class="num">{{ formatMoney(printPo()!.total, printPo()!.mata_uang) }}</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="po-summary">
+      <tbody>
+        <tr><td>SUBTOTAL</td><td class="num">{{ formatMoney(printPo()!.subtotal, printPo()!.mata_uang) }}</td></tr>
+        <tr><td>TAX</td><td class="num">{{ formatMoney(printPo()!.pajak, printPo()!.mata_uang) }}</td></tr>
+        <tr class="grand"><td>TOTAL</td><td class="num">{{ formatMoney(printPo()!.total, printPo()!.mata_uang) }}</td></tr>
+      </tbody>
+    </table>
+
+    <div class="po-signs">
+      <div class="po-sign">
+        <div>{{ settings()?.ttd1_jabatan }}</div>
+        @if (settings()?.ttd1_gambar) {
+          <img [src]="settings()!.ttd1_gambar" alt="Tanda tangan" />
+        } @else {
+          <div class="sign-space"></div>
+        }
+        <div>({{ settings()?.ttd1_nama ?? '....................' }})</div>
+      </div>
+      <div class="po-sign">
+        <div>{{ settings()?.ttd2_jabatan }}</div>
+        @if (settings()?.ttd2_gambar) {
+          <img [src]="settings()!.ttd2_gambar" alt="Tanda tangan" />
+        } @else {
+          <div class="sign-space"></div>
+        }
+        <div>({{ settings()?.ttd2_nama ?? '....................' }})</div>
+      </div>
+    </div>
+  </section>
+}

@@ -74,6 +74,13 @@
             @if (profile.canAccess(['admin', 'gudang'])) {
               <a
                 class="nav-item"
+                routerLink="/operasional/pembelian"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Pembelian</a
+              >
+              <a
+                class="nav-item"
                 routerLink="/operasional/barang-masuk"
                 routerLinkActive="active"
                 (click)="closeSidebar()"
