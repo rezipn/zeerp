@@ -21,9 +21,19 @@ interface MovementRow {
   sumber_transaksi: string | null;
   gudang_asal: string | null;
   gudang_tujuan: string | null;
+  gudang: string | null;
+  rak: string | null;
   catatan: string | null;
   created_at: string;
 }
+
+interface RackStock {
+  gudang: string | null;
+  rak: string | null;
+  qty: number;
+}
+
+type GudangFilter = 'Semua' | 'Fabric' | 'Asesoris';
 
 @Component({
   imports: [Loader],
@@ -37,16 +47,38 @@ export class MaterialStock implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
   selectedMaterialId = signal<string | null>(null);
+  gudangFilter = signal<GudangFilter>('Semua');
+
+  readonly gudangTabs: GudangFilter[] = ['Semua', 'Fabric', 'Asesoris'];
 
   stockRows = computed(() => {
-    const sums = new Map<string, number>();
+    const filter = this.gudangFilter();
+    const perMaterial = new Map<string, Map<string, RackStock>>();
     for (const m of this.movements()) {
-      sums.set(
-        m.material_id,
-        (sums.get(m.material_id) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar)
-      );
+      const key = `${m.gudang ?? ''}|${m.rak ?? ''}`;
+      let racks = perMaterial.get(m.material_id);
+      if (!racks) {
+        racks = new Map<string, RackStock>();
+        perMaterial.set(m.material_id, racks);
+      }
+      const cur = racks.get(key) ?? { gudang: m.gudang, rak: m.rak, qty: 0 };
+      cur.qty += Number(m.qty_masuk) - Number(m.qty_keluar);
+      racks.set(key, cur);
     }
-    return this.materials().map((mat) => ({ ...mat, stok: sums.get(mat.id) ?? 0 }));
+
+    const rows = this.materials().map((mat) => {
+      const allRacks = [...(perMaterial.get(mat.id)?.values() ?? [])]
+        .filter((r) => r.qty !== 0)
+        .sort((a, b) =>
+          this.rackLabel(a.gudang, a.rak).localeCompare(this.rackLabel(b.gudang, b.rak))
+        );
+      const racks =
+        filter === 'Semua' ? allRacks : allRacks.filter((r) => r.gudang === filter);
+      const stok = racks.reduce((sum, r) => sum + r.qty, 0);
+      return { ...mat, stok, racks };
+    });
+
+    return filter === 'Semua' ? rows : rows.filter((r) => r.stok > 0);
   });
 
   selectedMaterial = computed(
@@ -94,12 +126,23 @@ export class MaterialStock implements OnInit {
   }
 
   selectMaterial(id: string) {
-    this.selectedMaterialId.set(id);
+  if (this.selectedMaterialId() === id) {
+    this.selectedMaterialId.set(null);
+    return;
+  }
+  this.selectedMaterialId.set(id);
     requestAnimationFrame(() => {
       if (document.querySelector('.stock-card-panel')) {
         animate('.stock-card-panel', { opacity: [0.4, 1], y: [6, 0], duration: 300, ease: 'outQuad' });
       }
     });
+  }
+
+  rackLabel(gudang: string | null, rak: string | null): string {
+    if (!gudang && !rak) return 'Tanpa Lokasi';
+    if (gudang && rak) return `${gudang} — Rak ${rak}`;
+    if (gudang) return `${gudang} — Tanpa Rak`;
+    return `Rak ${rak}`;
   }
 
   formatNum(n: number | null): string {

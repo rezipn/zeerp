@@ -32,8 +32,14 @@ interface ProductionRow {
 interface MovementSum {
   material_id: string | null;
   order_id: string | null;
+  bagian: string | null;
   qty_masuk: number;
   qty_keluar: number;
+}
+
+interface PartQty {
+  bagian: string;
+  qty: number;
 }
 
 @Component({
@@ -48,36 +54,99 @@ export class Production implements OnInit {
   bomItems = signal<BomRef[]>([]);
   panelMovements = signal<MovementSum[]>([]);
   bahanMovements = signal<MovementSum[]>([]);
+  wipMovements = signal<MovementSum[]>([]);
   loading = signal(true);
   errorMsg = signal('');
 
   showForm = signal(false);
   saving = signal(false);
+  editingId = signal<string | null>(null);
+  batchToDelete = signal<ProductionRow | null>(null);
+  deleting = signal(false);
+
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
   fOrderId = signal('');
   fQty = signal('');
   fCatatan = signal('');
 
-  panelStock = computed(() => {
-    const map = new Map<string, number>();
+  panelByPart = computed(() => {
+    const map = new Map<string, Map<string, number>>();
     for (const m of this.panelMovements()) {
       if (!m.order_id) continue;
-      map.set(m.order_id, (map.get(m.order_id) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+      const part = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
+      let parts = map.get(m.order_id);
+      if (!parts) {
+        parts = new Map<string, number>();
+        map.set(m.order_id, parts);
+      }
+      parts.set(part, (parts.get(part) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
     }
     return map;
   });
 
+  partsOf(orderId: string): PartQty[] {
+    const parts = this.panelByPart().get(orderId);
+    if (!parts) return [];
+    return [...parts.entries()]
+      .map(([bagian, qty]) => ({ bagian, qty }))
+      .sort((a, b) => a.bagian.localeCompare(b.bagian));
+  }
+
+  setsOf(orderId: string): number {
+    const parts = this.partsOf(orderId);
+    if (parts.length === 0) return 0;
+    return Math.max(0, Math.min(...parts.map((p) => p.qty)));
+  }
+
+  limitingPartOf(orderId: string): PartQty | null {
+    const parts = this.partsOf(orderId);
+    if (parts.length === 0) return null;
+    return parts.reduce((min, p) => (p.qty < min.qty ? p : min), parts[0]);
+  }
+
+  wipStockOf(orderId: string): number {
+    return this.wipMovements()
+      .filter((m) => m.order_id === orderId)
+      .reduce((sum, m) => sum + Number(m.qty_masuk) - Number(m.qty_keluar), 0);
+  }
+
   panelRows = computed(() =>
     this.orders()
-      .filter((o) => this.panelStock().has(o.id))
-      .map((o) => ({ ...o, panel: this.panelStock().get(o.id) ?? 0 })),
+      .filter((o) => this.panelByPart().has(o.id))
+      .map((o) => ({
+        ...o,
+        sets: this.setsOf(o.id),
+        total: this.partsOf(o.id).reduce((sum, p) => sum + p.qty, 0),
+        parts: this.partsOf(o.id),
+      })),
   );
 
   selectedOrder = computed(() => this.orders().find((o) => o.id === this.fOrderId()) ?? null);
 
-  panelAvailable = computed(() => {
+  editingBatch = computed(
+    () => this.batches().find((b) => b.id === this.editingId()) ?? null
+  );
+
+  selectedParts = computed(() => {
     const id = this.fOrderId();
-    return id ? (this.panelStock().get(id) ?? 0) : null;
+    return id ? this.partsOf(id) : [];
+  });
+
+  // Set yang boleh dipakai: saat edit order yang sama, qty lama dianggap kembali dulu
+  setsAvailable = computed(() => {
+    const id = this.fOrderId();
+    if (!id) return null;
+    const sets = this.setsOf(id);
+    const editing = this.editingBatch();
+    if (editing && editing.order_id === id) {
+      return sets + Number(editing.qty_selesai);
+    }
+    return sets;
+  });
+
+  limitingPart = computed(() => {
+    const id = this.fOrderId();
+    return id ? this.limitingPartOf(id) : null;
   });
 
   bahanStock = computed(() => {
@@ -115,7 +184,12 @@ export class Production implements OnInit {
   });
 
   async ngOnInit() {
-    const [batchesRes, ordersRes, bomRes, panelRes, bahanRes] = await Promise.all([
+    await this.loadData();
+    this.loading.set(false);
+  }
+
+  async loadData() {
+    const [batchesRes, ordersRes, bomRes, panelRes, bahanRes, wipRes] = await Promise.all([
       supabase
         .from('production_batches')
         .select('*, orders(no_order, style_id, status, styles(kode, nama))')
@@ -127,24 +201,27 @@ export class Production implements OnInit {
       supabase.from('bom_items').select('*, materials(kode, nama, jenis, satuan)'),
       supabase
         .from('stock_movements')
-        .select('material_id, order_id, qty_masuk, qty_keluar')
+        .select('material_id, order_id, bagian, qty_masuk, qty_keluar')
         .eq('jenis', 'panel'),
       supabase
         .from('stock_movements')
         .select('material_id, order_id, qty_masuk, qty_keluar')
         .eq('jenis', 'bahan'),
+      supabase
+        .from('stock_movements')
+        .select('material_id, order_id, qty_masuk, qty_keluar')
+        .eq('jenis', 'wip'),
     ]);
 
-    if (batchesRes.error || ordersRes.error || bomRes.error || panelRes.error || bahanRes.error) {
-      this.errorMsg.set(
-        'Gagal memuat data: ' +
-          (batchesRes.error?.message ??
-            ordersRes.error?.message ??
-            bomRes.error?.message ??
-            panelRes.error?.message ??
-            bahanRes.error?.message),
-      );
-      this.loading.set(false);
+    const firstError =
+      batchesRes.error ??
+      ordersRes.error ??
+      bomRes.error ??
+      panelRes.error ??
+      bahanRes.error ??
+      wipRes.error;
+    if (firstError) {
+      this.errorMsg.set('Gagal memuat data: ' + firstError.message);
       return;
     }
 
@@ -152,8 +229,12 @@ export class Production implements OnInit {
     this.orders.set((ordersRes.data ?? []) as unknown as OrderRef[]);
     this.bomItems.set((bomRes.data ?? []) as BomRef[]);
     this.panelMovements.set((panelRes.data ?? []) as MovementSum[]);
-    this.bahanMovements.set((bahanRes.data ?? []) as MovementSum[]);
-    this.loading.set(false);
+    this.bahanMovements.set(
+      (bahanRes.data ?? []).map((m) => ({ ...m, bagian: null })) as MovementSum[],
+    );
+    this.wipMovements.set(
+      (wipRes.data ?? []).map((m) => ({ ...m, bagian: null })) as MovementSum[],
+    );
   }
 
   toggleForm() {
@@ -168,6 +249,76 @@ export class Production implements OnInit {
       this.showForm.set(true);
       requestAnimationFrame(() => this.animateFormIn());
     }
+  }
+
+  startEdit(batch: ProductionRow) {
+    this.editingId.set(batch.id);
+    this.fTanggal.set(batch.tanggal);
+    this.fOrderId.set(batch.order_id);
+    this.fQty.set(this.formatNum(Number(batch.qty_selesai)));
+    this.fCatatan.set(batch.catatan ?? '');
+    this.showForm.set(true);
+    requestAnimationFrame(() => {
+      this.animateFormIn();
+      document.querySelector('.production-form-panel')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  cancelEdit() {
+    this.editingId.set(null);
+    this.resetForm();
+    this.showForm.set(false);
+  }
+
+  resetForm() {
+    this.fTanggal.set(new Date().toLocaleDateString('en-CA'));
+    this.fOrderId.set('');
+    this.fQty.set('');
+    this.fCatatan.set('');
+  }
+
+  askDelete(batch: ProductionRow) {
+    this.batchToDelete.set(batch);
+  }
+
+  cancelDelete() {
+    this.batchToDelete.set(null);
+  }
+
+  async confirmDelete() {
+    const batch = this.batchToDelete();
+    if (!batch) return;
+
+    const wip = this.wipStockOf(batch.order_id);
+    if (wip < Number(batch.qty_selesai)) {
+      this.batchToDelete.set(null);
+      this.errorMsg.set(
+        `Tidak bisa dihapus: hasil produksi ini sudah dipakai Finishing & QC (sisa WIP ${this.formatNum(wip)} dari ${this.formatNum(Number(batch.qty_selesai))} pcs).`
+      );
+      return;
+    }
+
+    this.deleting.set(true);
+    const { error: movErr } = await supabase
+      .from('stock_movements')
+      .delete()
+      .eq('ref_id', batch.id);
+    if (movErr) {
+      this.deleting.set(false);
+      this.batchToDelete.set(null);
+      this.errorMsg.set('Gagal menghapus mutasi stok: ' + movErr.message);
+      return;
+    }
+    const { error } = await supabase.from('production_batches').delete().eq('id', batch.id);
+    this.deleting.set(false);
+    this.batchToDelete.set(null);
+    if (error) {
+      this.errorMsg.set('Gagal menghapus produksi: ' + error.message);
+      return;
+    }
+    if (this.editingId() === batch.id) this.cancelEdit();
+    this.errorMsg.set('');
+    await this.loadData();
   }
 
   animateFormIn() {
@@ -245,51 +396,22 @@ export class Production implements OnInit {
     });
   }
 
-  async addProduction() {
-    const order = this.selectedOrder();
-    const qty = this.parseNum(this.fQty());
-    if (!order || !qty || qty <= 0) return;
-    const qtyInt = Math.round(qty);
-    const available = this.panelAvailable() ?? 0;
-    if (qtyInt > available) {
-      this.errorMsg.set(
-        `Qty selesai (${this.formatNum(qtyInt)}) melebihi stok panel order ini (${this.formatNum(available)} pcs). Tambah cutting dulu.`,
-      );
-      return;
-    }
-    this.saving.set(true);
-
-    const { data, error } = await supabase
-      .from('production_batches')
-      .insert({
-        tanggal: this.fTanggal(),
-        order_id: order.id,
-        qty_selesai: qtyInt,
-        catatan: this.fCatatan().trim() || null,
-      })
-      .select('*, orders(no_order, style_id, status, styles(kode, nama))')
-      .single();
-
-    if (error) {
-      this.saving.set(false);
-      this.errorMsg.set('Gagal menyimpan produksi: ' + error.message);
-      return;
-    }
-
-    const batch = data as ProductionRow;
+  buildMovements(batchId: string, order: OrderRef, qtyInt: number): Record<string, unknown>[] {
+    const parts = this.partsOf(order.id);
     const movements: Record<string, unknown>[] = [
-      {
+      ...parts.map((p) => ({
         tanggal: this.fTanggal(),
         jenis: 'panel',
         material_id: null,
         order_id: order.id,
         gudang_asal: 'Cutting',
+        bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
         qty_masuk: 0,
         qty_keluar: qtyInt,
         sumber_transaksi: 'produksi',
-        ref_id: batch.id,
+        ref_id: batchId,
         catatan: this.fCatatan().trim() || null,
-      },
+      })),
       {
         tanggal: this.fTanggal(),
         jenis: 'wip',
@@ -299,7 +421,7 @@ export class Production implements OnInit {
         qty_masuk: qtyInt,
         qty_keluar: 0,
         sumber_transaksi: 'produksi',
-        ref_id: batch.id,
+        ref_id: batchId,
         catatan: this.fCatatan().trim() || null,
       },
     ];
@@ -321,43 +443,113 @@ export class Production implements OnInit {
         qty_masuk: 0,
         qty_keluar: Number(acc.kebutuhan_per_pcs) * qtyInt,
         sumber_transaksi: 'produksi',
-        ref_id: batch.id,
+        ref_id: batchId,
         catatan: null,
       });
     }
+    return movements;
+  }
 
-    const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+  async addProduction() {
+    const order = this.selectedOrder();
+    const qty = this.parseNum(this.fQty());
+    if (!order || !qty || qty <= 0) return;
+    const qtyInt = Math.round(qty);
+    const sets = this.setsAvailable() ?? 0;
+    if (qtyInt > sets) {
+      const limiting = this.limitingPartOf(order.id);
+      this.errorMsg.set(
+        limiting
+          ? `Qty selesai (${this.formatNum(qtyInt)}) melebihi set lengkap yang tersedia (${this.formatNum(sets)} set, dibatasi ${limiting.bagian}: ${this.formatNum(limiting.qty)} pcs). Tambah cutting bagian itu dulu.`
+          : `Qty selesai (${this.formatNum(qtyInt)}) melebihi stok panel order ini. Tambah cutting dulu.`,
+      );
+      return;
+    }
+
+    const editing = this.editingBatch();
+    // Saat edit: qty tidak boleh dikurangi di bawah yang sudah dipakai Finishing & QC
+    if (editing) {
+      const oldQty = Number(editing.qty_selesai);
+      const wip = this.wipStockOf(editing.order_id);
+      const sudahQc = oldQty - wip;
+      if (editing.order_id === order.id && qtyInt < sudahQc) {
+        this.errorMsg.set(
+          `Tidak bisa diubah: ${this.formatNum(sudahQc)} pcs dari produksi ini sudah dipakai Finishing & QC, qty baru tidak boleh kurang dari itu.`
+        );
+        return;
+      }
+      if (editing.order_id !== order.id && wip < oldQty) {
+        this.errorMsg.set(
+          `Tidak bisa dipindah order: hasil produksi ini sudah dipakai Finishing & QC (sisa WIP ${this.formatNum(wip)} dari ${this.formatNum(oldQty)} pcs).`
+        );
+        return;
+      }
+    }
+
+    this.saving.set(true);
+    const batchPayload = {
+      tanggal: this.fTanggal(),
+      order_id: order.id,
+      qty_selesai: qtyInt,
+      catatan: this.fCatatan().trim() || null,
+    };
+
+    if (editing) {
+      const { error: delErr } = await supabase
+        .from('stock_movements')
+        .delete()
+        .eq('ref_id', editing.id);
+      if (delErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal mengganti mutasi stok lama: ' + delErr.message);
+        return;
+      }
+      const movements = this.buildMovements(editing.id, order, qtyInt);
+      const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan mutasi stok baru: ' + movErr.message);
+        return;
+      }
+      const { error } = await supabase
+        .from('production_batches')
+        .update(batchPayload)
+        .eq('id', editing.id);
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Mutasi stok sudah diganti, tapi gagal mengubah produksi: ' + error.message);
+        return;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from('production_batches')
+        .insert(batchPayload)
+        .select('id')
+        .single();
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan produksi: ' + error.message);
+        return;
+      }
+      const batchId = (data as { id: string }).id;
+      const movements = this.buildMovements(batchId, order, qtyInt);
+      const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Produksi tersimpan, tapi mutasi stok gagal: ' + movErr.message);
+        return;
+      }
+    }
 
     if (order.status === 'Baru' || order.status === 'Cutting') {
       await supabase.from('orders').update({ status: 'Produksi' }).eq('id', order.id);
-      this.orders.update((list) =>
-        list.map((o) => (o.id === order.id ? { ...o, status: 'Produksi' } : o)),
-      );
     }
 
     this.saving.set(false);
-    this.batches.update((list) => [batch, ...list]);
-    this.panelMovements.update((list) => [
-      ...list,
-      { material_id: null, order_id: order.id, qty_masuk: 0, qty_keluar: qtyInt },
-    ]);
-    this.bahanMovements.update((list) => [
-      ...list,
-      ...accessories.map((acc) => ({
-        material_id: acc.material_id,
-        order_id: order.id,
-        qty_masuk: 0,
-        qty_keluar: Number(acc.kebutuhan_per_pcs) * qtyInt,
-      })),
-    ]);
-    if (movErr) {
-      this.errorMsg.set('Produksi tersimpan, tapi mutasi stok gagal: ' + movErr.message);
-      return;
-    }
     this.errorMsg.set('');
-
-    this.fQty.set('');
-    this.fCatatan.set('');
+    this.editingId.set(null);
+    this.resetForm();
+    await this.loadData();
 
     animate('.production-form-panel', {
       opacity: [1, 0],
@@ -367,7 +559,7 @@ export class Production implements OnInit {
     });
     setTimeout(() => {
       this.showForm.set(false);
-      requestAnimationFrame(() => this.animateNewRow());
+      if (!editing) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }
 }

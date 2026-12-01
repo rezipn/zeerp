@@ -14,8 +14,26 @@
     <app-loader />
   } @else {
     <section class="panel">
+      <div class="tabs">
+        @for (tab of gudangTabs; track tab) {
+          <button
+            type="button"
+            class="tab"
+            [class.active]="gudangFilter() === tab"
+            (click)="gudangFilter.set(tab)"
+          >
+            {{ tab }}
+          </button>
+        }
+      </div>
       @if (stockRows().length === 0) {
-        <p class="muted">Belum ada bahan. Tambahkan lewat Master Data → Style &amp; BOM.</p>
+        <p class="muted">
+          @if (gudangFilter() === 'Semua') {
+            Belum ada bahan. Tambahkan lewat Master Data → Style &amp; BOM.
+          } @else {
+            Belum ada stok di Gudang {{ gudangFilter() }}.
+          }
+        </p>
       } @else {
         <div class="table-wrap">
           <table>
@@ -25,6 +43,7 @@
                 <th>Nama Bahan</th>
                 <th>Satuan</th>
                 <th>Stok</th>
+                <th>Rincian Rak</th>
                 <th>Stok Minimum</th>
                 <th>Status</th>
               </tr>
@@ -40,6 +59,19 @@
                   <td>{{ row.nama }}</td>
                   <td>{{ row.satuan }}</td>
                   <td><strong>{{ formatNum(row.stok) }}</strong></td>
+                  <td>
+                    @if (row.racks.length === 0) {
+                      -
+                    } @else {
+                      <div class="rack-chips">
+                        @for (r of row.racks; track $index) {
+                          <span class="rack-chip">
+                            {{ rackLabel(r.gudang, r.rak) }}: <strong>{{ formatNum(r.qty) }}</strong>
+                          </span>
+                        }
+                      </div>
+                    }
+                  </td>
                   <td>{{ formatNum(row.stok_minimum) }}</td>
                   <td>
                     @if (row.stok <= 0) {
@@ -70,6 +102,8 @@
                 <tr>
                   <th>Tanggal</th>
                   <th>Sumber</th>
+                  <th>Gudang</th>
+                  <th>Rak</th>
                   <th>Masuk</th>
                   <th>Keluar</th>
                   <th>Saldo</th>
@@ -81,6 +115,8 @@
                   <tr>
                     <td>{{ formatDate(m.tanggal) }}</td>
                     <td>{{ sumberLabel(m.sumber_transaksi) }}</td>
+                    <td>{{ m.gudang ?? '-' }}</td>
+                    <td>{{ m.rak ?? '-' }}</td>
                     <td>{{ m.qty_masuk > 0 ? formatNum(m.qty_masuk) : '-' }}</td>
                     <td>{{ m.qty_keluar > 0 ? formatNum(m.qty_keluar) : '-' }}</td>
                     <td><strong>{{ formatNum(m.saldo) }}</strong></td>

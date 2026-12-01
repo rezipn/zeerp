@@ -2,7 +2,7 @@
   <header class="page-head">
     <div>
       <h1>Produksi</h1>
-      <p>Hasil sewing per order — panel dan aksesoris terpotong otomatis, hasil masuk WIP.</p>
+      <p>Hasil sewing per order — panel per bagian dan aksesoris terpotong otomatis, hasil masuk WIP.</p>
     </div>
     <button type="button" class="btn-primary" (click)="toggleForm()">
       {{ showForm() ? 'Tutup' : '+ Produksi Baru' }}
@@ -27,7 +27,8 @@
               <tr>
                 <th>Order</th>
                 <th>Style</th>
-                <th>Panel Tersedia</th>
+                <th>Set Lengkap</th>
+                <th>Rincian Bagian</th>
                 <th>Status Order</th>
               </tr>
             </thead>
@@ -36,20 +37,29 @@
                 <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
                   <td class="kode-cell">{{ row.no_order }}</td>
                   <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td><strong>{{ formatNum(row.panel) }} pcs</strong></td>
+                  <td><strong>{{ formatNum(row.sets) }} set</strong></td>
+                  <td>
+                    <div class="part-chips">
+                      @for (p of row.parts; track p.bagian) {
+                        <span class="part-chip" [class.limit]="p.qty === row.sets && row.parts.length > 1">
+                          {{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong>
+                        </span>
+                      }
+                    </div>
+                  </td>
                   <td><span class="badge">{{ row.status }}</span></td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
-        <p class="hint">Klik order untuk mengisi form produksi.</p>
+        <p class="hint">Klik order untuk mengisi form produksi. Set lengkap dibatasi bagian paling sedikit (ditandai kuning).</p>
       }
     </section>
 
     @if (showForm()) {
       <section class="panel production-form-panel">
-        <h2>Produksi Baru</h2>
+        <h2>{{ editingId() ? 'Edit Produksi' : 'Produksi Baru' }}</h2>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -72,8 +82,24 @@
             Catatan
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
-          @if (panelAvailable() !== null) {
-            <p class="hint">Panel tersedia untuk order ini: {{ formatNum(panelAvailable()) }} pcs</p>
+          @if (setsAvailable() !== null) {
+            <div class="preview-box">
+              <p class="preview-title">
+                Set lengkap tersedia: {{ formatNum(setsAvailable()) }} set
+                @if (limitingPart(); as lp) {
+                  (dibatasi {{ lp.bagian }}: {{ formatNum(lp.qty) }} pcs)
+                }
+                @if (editingId()) { — termasuk qty produksi ini yang dikembalikan }
+              </p>
+              @for (p of selectedParts(); track p.bagian) {
+                <p class="preview-line">
+                  {{ p.bagian }} — <strong>{{ formatNum(p.qty) }} pcs</strong>
+                  @if (limitingPart() && p.bagian === limitingPart()!.bagian && selectedParts().length > 1) {
+                    <span class="warn">pembatas</span>
+                  }
+                </p>
+              }
+            </div>
           }
           @if (accessoryPreview().length > 0) {
             <div class="preview-box">
@@ -90,8 +116,11 @@
             </div>
           }
           <button type="button" class="btn-primary" (click)="addProduction()" [disabled]="!fOrderId() || !fQty().trim() || saving()">
-            Simpan Produksi
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Produksi' }}
           </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
         </div>
       </section>
     }
@@ -108,6 +137,7 @@
                 <th>Order</th>
                 <th>Qty Selesai</th>
                 <th>Catatan</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -117,6 +147,12 @@
                   <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
                   <td>{{ formatNum(b.qty_selesai) }} pcs</td>
                   <td>{{ b.catatan ?? '-' }}</td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -124,5 +160,23 @@
         </div>
       }
     </section>
+  }
+
+  @if (batchToDelete(); as b) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Produksi?</h3>
+        <p>
+          Produksi {{ b.orders?.no_order }} ({{ formatNum(b.qty_selesai) }} pcs) akan dihapus.
+          Panel per bagian dan aksesoris dikembalikan, WIP dari produksi ini ditarik.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

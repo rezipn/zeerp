@@ -756,3 +756,104 @@ table {
     margin: 0 3px;
   }
 }
+
+.btn-delete {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fecaca;
+
+  &:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.25);
+  }
+}
+
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 10, 22, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.confirm-box {
+  width: 100%;
+  max-width: 420px;
+  padding: 22px;
+  border-radius: 18px;
+  background: rgba(16, 32, 56, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  color: #f2f6fc;
+  font-family: 'Poppins', system-ui, sans-serif;
+  animation: fadeUp 0.25s ease both;
+
+  h3 {
+    margin: 0 0 10px;
+    font-size: 17px;
+  }
+
+  p {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: rgba(242, 246, 252, 0.75);
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn-danger-solid {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+/* ===== Tombol aksi daftar PO ===== */
+.act-btns {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.po-list-table .act-btns .btn-ghost {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .act-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-width: 152px;
+  }
+
+  .act-btns .btn-ghost {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+}

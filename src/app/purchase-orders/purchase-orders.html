@@ -305,9 +305,12 @@
                   <td>{{ po.mata_uang }}</td>
                   <td class="num">{{ formatMoney(po.total, po.mata_uang) }}</td>
                   <td>
-  <button type="button" class="btn-ghost" (click)="editPo(po)">Edit</button>
-  <button type="button" class="btn-ghost" (click)="copyPo(po)">Salin</button>
-  <button type="button" class="btn-ghost" (click)="openPrint(po)">Cetak</button>
+  <div class="act-btns">
+    <button type="button" class="btn-ghost" (click)="editPo(po)">Edit</button>
+    <button type="button" class="btn-ghost" (click)="copyPo(po)">Salin</button>
+    <button type="button" class="btn-ghost" (click)="openPrint(po)">Cetak</button>
+    <button type="button" class="btn-ghost btn-delete" (click)="askDeletePo(po)">Hapus</button>
+  </div>
 </td>
                 </tr>
               }
@@ -445,4 +448,23 @@
       </div>
     </div>
   </section>
+}
+
+@if (poToDelete(); as po) {
+  <div class="confirm-backdrop" (click)="cancelDeletePo()">
+    <div class="confirm-box" (click)="$event.stopPropagation()">
+      <h3>Hapus Purchase Order?</h3>
+      <p>
+        Yakin ingin menghapus <strong>{{ po.no_po }}</strong>
+        ({{ po.suppliers?.nama ?? '-' }}, {{ formatMoney(po.total, po.mata_uang) }})?
+        Semua item di dalamnya ikut terhapus dan tindakan ini tidak bisa dibatalkan.
+      </p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-ghost" (click)="cancelDeletePo()">Batal</button>
+        <button type="button" class="btn-danger-solid" (click)="confirmDeletePo()" [disabled]="deleting()">
+          {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+        </button>
+      </div>
+    </div>
+  </div>
 }

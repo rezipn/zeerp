@@ -18,8 +18,9 @@
   } @else {
     @if (showForm()) {
       <section class="panel cutting-form-panel">
-        <h2>Cutting Baru</h2>
+        <h2>{{ editingId() ? 'Edit Cutting' : 'Cutting Baru' }}</h2>
         <div class="form-grid form-grid-2">
+          <p class="subhead">Bahan Masuk</p>
           <label>
             Tanggal
             <input type="date" [value]="fTanggal()" (change)="fTanggal.set($any($event.target).value)" />
@@ -35,25 +36,69 @@
           </label>
           <label>
             Bahan
-            <select [value]="fMaterialId()" (change)="fMaterialId.set($any($event.target).value)">
+            <select [value]="fMaterialId()" (change)="fMaterialId.set($any($event.target).value); fLokasi.set('')">
               <option value="">Pilih bahan…</option>
               @for (m of materials(); track m.id) {
                 <option [value]="m.id">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
               }
             </select>
           </label>
+          @if (selectedMaterial()) {
+            <label>
+              Ambil dari Rak
+              <select [value]="fLokasi()" (change)="fLokasi.set($any($event.target).value)">
+                <option value="">Pilih rak…</option>
+                @for (r of rackOptions(); track r.key) {
+                  <option [value]="r.key">{{ r.label }} — tersedia {{ formatNum(r.qty) }} {{ selectedMaterial()!.satuan }}</option>
+                }
+              </select>
+            </label>
+          }
           <label>
             Bahan Terpakai {{ selectedMaterial() ? '(' + selectedMaterial()!.satuan + ')' : '' }}
             <input type="text" inputmode="decimal" placeholder="0" [value]="fTerpakai()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fTerpakai.set($any($event.target).value)" />
           </label>
           <label>
-            Hasil Panel (pcs)
-            <input type="text" inputmode="decimal" placeholder="0" [value]="fHasil()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fHasil.set($any($event.target).value)" />
-          </label>
-          <label>
             Sisa Bahan Kembali {{ selectedMaterial() ? '(' + selectedMaterial()!.satuan + ')' : '' }}
             <input type="text" inputmode="decimal" placeholder="0" [value]="fSisa()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fSisa.set($any($event.target).value)" />
           </label>
+          @if (selectedRack(); as rack) {
+            <p class="hint">
+              Stok di rak ini: {{ formatNum(effectiveRackQty()) }} {{ selectedMaterial()?.satuan }}
+              @if (editingId()) { (termasuk bahan cutting ini yang dikembalikan) }
+              (total semua rak: {{ formatNum(availableStock()) }})
+            </p>
+          } @else if (availableStock() !== null) {
+            <p class="hint">Stok tersedia: {{ formatNum(availableStock()) }} {{ selectedMaterial()?.satuan }}</p>
+          }
+
+          <p class="subhead">Panel Keluar</p>
+          <div class="output-rows">
+            @for (row of outputs(); track $index) {
+              <div class="output-row">
+                <input
+                  type="text"
+                  placeholder="Nama bagian, cth: Lengan Kanan"
+                  [value]="row.nama"
+                  (input)="updateOutputNama($index, $any($event.target).value)"
+                />
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Qty"
+                  [value]="row.qty"
+                  (focus)="$any($event.target).select()"
+                  (input)="updateOutputQty($index, $event)"
+                />
+                <button type="button" class="btn-remove" (click)="removeOutputRow($index)" title="Hapus baris">✕</button>
+              </div>
+            }
+            <button type="button" class="btn-add-row" (click)="addOutputRow()">+ Tambah Bagian</button>
+            @if (totalHasil() > 0) {
+              <p class="hint">Total hasil panel: {{ formatNum(totalHasil()) }} pcs</p>
+            }
+          </div>
+
           <label>
             Rincian (ukuran/warna)
             <input type="text" placeholder="cth: L: 50" [value]="fRincian()" (input)="fRincian.set($any($event.target).value)" />
@@ -62,12 +107,12 @@
             Catatan
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
-          @if (availableStock() !== null) {
-            <p class="hint">Stok tersedia: {{ formatNum(availableStock()) }} {{ selectedMaterial()?.satuan }}</p>
-          }
-          <button type="button" class="btn-primary" (click)="addCutting()" [disabled]="!fOrderId() || !fMaterialId() || !fTerpakai().trim() || !fHasil().trim() || saving()">
-            Simpan Cutting
+          <button type="button" class="btn-primary" (click)="addCutting()" [disabled]="!fOrderId() || !fMaterialId() || !fLokasi() || !fTerpakai().trim() || !hasValidOutput() || saving()">
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Cutting' }}
           </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
         </div>
       </section>
     }
@@ -87,6 +132,7 @@
                 <th>Hasil Panel</th>
                 <th>Sisa Kembali</th>
                 <th>Rincian</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -96,9 +142,24 @@
                   <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
                   <td>{{ b.materials?.kode }} {{ b.materials?.nama }}</td>
                   <td>{{ formatNum(b.qty_bahan_terpakai) }} {{ b.materials?.satuan }}</td>
-                  <td>{{ formatNum(b.qty_hasil) }} pcs</td>
+                  <td>
+                    <strong>{{ formatNum(b.qty_hasil) }} pcs</strong>
+                    @if (batchOutputs(b.id).length > 0) {
+                      <div class="part-chips">
+                        @for (p of batchOutputs(b.id); track p.bagian) {
+                          <span class="part-chip">{{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong></span>
+                        }
+                      </div>
+                    }
+                  </td>
                   <td>{{ formatNum(b.sisa_bahan) }} {{ b.materials?.satuan }}</td>
                   <td>{{ b.rincian ?? '-' }}</td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -106,5 +167,23 @@
         </div>
       }
     </section>
+  }
+
+  @if (batchToDelete(); as b) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Cutting?</h3>
+        <p>
+          Cutting {{ b.orders?.no_order }} — {{ b.materials?.kode }} ({{ formatNum(b.qty_hasil) }} pcs panel)
+          akan dihapus. Stok bahan dikembalikan dan stok panel dari cutting ini ditarik.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

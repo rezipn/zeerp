@@ -130,6 +130,9 @@ export class PurchaseOrders implements OnInit {
   // Cetak
   printPo = signal<PoRow | null>(null);
   printItems = signal<PoItemRow[]>([]);
+  // Hapus PO
+poToDelete = signal<PoRow | null>(null);
+deleting = signal(false);
 
   // Pengaturan perusahaan & tanda tangan
   showSettings = signal(false);
@@ -314,6 +317,29 @@ export class PurchaseOrders implements OnInit {
   cancelEdit() {
     this.resetForm();
   }
+
+  askDeletePo(po: PoRow) {
+  this.poToDelete.set(po);
+}
+
+cancelDeletePo() {
+  this.poToDelete.set(null);
+}
+
+async confirmDeletePo() {
+  const po = this.poToDelete();
+  if (!po || this.deleting()) return;
+  this.deleting.set(true);
+  const { error } = await supabase.from('purchase_orders').delete().eq('id', po.id);
+  this.deleting.set(false);
+  if (error) {
+    this.errorMsg.set('Gagal menghapus PO: ' + error.message);
+    return;
+  }
+  this.poToDelete.set(null);
+  this.pos.update((list) => list.filter((p) => p.id !== po.id));
+  if (this.editingId() === po.id) this.cancelEdit();
+}
 
   toggleSettings() {
     const open = !this.showSettings();

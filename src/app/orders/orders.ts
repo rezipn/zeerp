@@ -3,7 +3,6 @@ import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
 import { animate } from 'animejs';
 
-
 interface Buyer {
   id: string;
   nama: string;
@@ -47,6 +46,7 @@ export class Orders implements OnInit {
   saving = signal(false);
   fNoOrder = signal('');
   fBuyerId = signal('');
+  fBuyerBaru = signal('');
   fStyleId = signal('');
   fQty = signal('');
   fRincian = signal('');
@@ -88,35 +88,35 @@ export class Orders implements OnInit {
   }
 
   toggleForm() {
-  const open = !this.showForm();
-  this.showForm.set(open);
-  if (open) {
-    this.fNoOrder.set(this.nextNoOrder());
-    requestAnimationFrame(() => this.animateFormIn());
+    const open = !this.showForm();
+    this.showForm.set(open);
+    if (open) {
+      this.fNoOrder.set(this.nextNoOrder());
+      requestAnimationFrame(() => this.animateFormIn());
+    }
   }
-}
 
-animateFormIn() {
-  if (!document.querySelector('.order-form-panel')) return;
-  animate('.order-form-panel', {
-    opacity: [0, 1],
-    y: [-12, 0],
-    duration: 380,
-    ease: 'outQuad',
-  });
-}
+  animateFormIn() {
+    if (!document.querySelector('.order-form-panel')) return;
+    animate('.order-form-panel', {
+      opacity: [0, 1],
+      y: [-12, 0],
+      duration: 380,
+      ease: 'outQuad',
+    });
+  }
 
-animateNewRow() {
-  const row = document.querySelector('tbody tr:first-child');
-  if (!row) return;
-  animate(row, {
-    opacity: [0, 1],
-    y: [10, 0],
-    backgroundColor: ['rgba(59, 130, 246, 0.35)', 'rgba(59, 130, 246, 0)'],
-    duration: 700,
-    ease: 'outQuad',
-  });
-}
+  animateNewRow() {
+    const row = document.querySelector('tbody tr:first-child');
+    if (!row) return;
+    animate(row, {
+      opacity: [0, 1],
+      y: [10, 0],
+      backgroundColor: ['rgba(59, 130, 246, 0.35)', 'rgba(59, 130, 246, 0)'],
+      duration: 700,
+      ease: 'outQuad',
+    });
+  }
 
   formatNum(n: number | null): string {
     if (n === null || n === undefined) return '';
@@ -177,11 +177,31 @@ animateNewRow() {
     const qty = this.parseNum(this.fQty());
     if (!noOrder || !styleId || !qty) return;
     this.saving.set(true);
+
+    let buyerId = this.fBuyerId() || null;
+    const buyerBaru = this.fBuyerBaru().trim();
+    if (buyerBaru) {
+      const { data: buyerData, error: buyerErr } = await supabase
+        .from('buyers')
+        .insert({ nama: buyerBaru })
+        .select('id, nama')
+        .single();
+      if (buyerErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menambah buyer: ' + buyerErr.message);
+        return;
+      }
+      buyerId = buyerData.id;
+      this.buyers.update((list) =>
+        [...list, buyerData as Buyer].sort((a, b) => a.nama.localeCompare(b.nama))
+      );
+    }
+
     const { data, error } = await supabase
       .from('orders')
       .insert({
         no_order: noOrder,
-        buyer_id: this.fBuyerId() || null,
+        buyer_id: buyerId,
         style_id: styleId,
         qty_order: Math.round(qty),
         rincian: this.fRincian().trim() || null,
@@ -199,20 +219,21 @@ animateNewRow() {
     this.orders.update((list) => [data as Order, ...list]);
     this.fNoOrder.set('');
     this.fBuyerId.set('');
+    this.fBuyerBaru.set('');
     this.fStyleId.set('');
     this.fQty.set('');
     this.fRincian.set('');
     this.fTarget.set('');
     this.fCatatan.set('');
     animate('.order-form-panel', {
-  opacity: [1, 0],
-  y: [0, -8],
-  duration: 220,
-  ease: 'inQuad',
-});
-setTimeout(() => {
-  this.showForm.set(false);
-  requestAnimationFrame(() => this.animateNewRow());
-}, 220);
+      opacity: [1, 0],
+      y: [0, -8],
+      duration: 220,
+      ease: 'inQuad',
+    });
+    setTimeout(() => {
+      this.showForm.set(false);
+      requestAnimationFrame(() => this.animateNewRow());
+    }, 220);
   }
 }

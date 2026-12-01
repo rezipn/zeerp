@@ -34,6 +34,10 @@
             </select>
           </label>
           <label>
+  Buyer Baru (opsional)
+  <input type="text" placeholder="cth: PT Buyer Baru" [value]="fBuyerBaru()" (input)="fBuyerBaru.set($any($event.target).value)" />
+</label>
+          <label>
             Style
             <select [value]="fStyleId()" (change)="fStyleId.set($any($event.target).value)">
               <option value="">Pilih style…</option>

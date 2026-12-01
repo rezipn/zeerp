@@ -35,8 +35,48 @@ interface CuttingRow {
 
 interface StockSum {
   material_id: string;
+  gudang: string | null;
+  rak: string | null;
   qty_masuk: number;
   qty_keluar: number;
+}
+
+interface RackOption {
+  gudang: string | null;
+  rak: string | null;
+  qty: number;
+  key: string;
+  label: string;
+}
+
+interface OutputDraft {
+  nama: string;
+  qty: string;
+}
+
+interface PanelOutRow {
+  ref_id: string | null;
+  bagian: string | null;
+  qty_masuk: number;
+}
+
+interface PanelAllRow {
+  order_id: string | null;
+  bagian: string | null;
+  qty_masuk: number;
+  qty_keluar: number;
+}
+
+interface BatchMoveRow {
+  ref_id: string | null;
+  gudang: string | null;
+  rak: string | null;
+  qty_keluar: number;
+}
+
+interface PartQty {
+  bagian: string;
+  qty: number;
 }
 
 @Component({
@@ -50,22 +90,34 @@ export class Cutting implements OnInit {
   orders = signal<OrderRef[]>([]);
   materials = signal<MaterialRef[]>([]);
   stockSums = signal<StockSum[]>([]);
+  panelOut = signal<PanelOutRow[]>([]);
+  panelAll = signal<PanelAllRow[]>([]);
+  batchMoves = signal<BatchMoveRow[]>([]);
   loading = signal(true);
   errorMsg = signal('');
 
   showForm = signal(false);
   saving = signal(false);
+  editingId = signal<string | null>(null);
+  batchToDelete = signal<CuttingRow | null>(null);
+  deleting = signal(false);
+
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
   fOrderId = signal('');
   fMaterialId = signal('');
+  fLokasi = signal('');
   fTerpakai = signal('');
-  fHasil = signal('');
+  outputs = signal<OutputDraft[]>([{ nama: '', qty: '' }]);
   fRincian = signal('');
   fSisa = signal('');
   fCatatan = signal('');
 
   selectedMaterial = computed(
     () => this.materials().find((m) => m.id === this.fMaterialId()) ?? null
+  );
+
+  editingBatch = computed(
+    () => this.batches().find((b) => b.id === this.editingId()) ?? null
   );
 
   availableStock = computed(() => {
@@ -76,32 +128,142 @@ export class Cutting implements OnInit {
       .reduce((sum, s) => sum + Number(s.qty_masuk) - Number(s.qty_keluar), 0);
   });
 
-  async ngOnInit() {
-    const [batchesRes, ordersRes, materialsRes, stockRes] = await Promise.all([
-      supabase
-        .from('cutting_batches')
-        .select('*, orders(no_order, style_id, status, styles(kode, nama)), materials(kode, nama, satuan)')
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('orders')
-        .select('id, no_order, style_id, status, styles(kode, nama)')
-        .order('created_at', { ascending: false }),
-      supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
-      supabase
-        .from('stock_movements')
-        .select('material_id, qty_masuk, qty_keluar')
-        .eq('jenis', 'bahan'),
-    ]);
+  rackOptions = computed<RackOption[]>(() => {
+    const id = this.fMaterialId();
+    if (!id) return [];
+    const map = new Map<string, RackOption>();
+    for (const s of this.stockSums()) {
+      if (s.material_id !== id) continue;
+      const gudang = s.gudang ?? null;
+      const rak = s.rak ?? null;
+      const key = `${gudang ?? ''}|${rak ?? ''}`;
+      const qty = Number(s.qty_masuk) - Number(s.qty_keluar);
+      const existing = map.get(key);
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        map.set(key, {
+          gudang,
+          rak,
+          qty,
+          key,
+          label: gudang ? `${gudang} — Rak ${rak ?? '-'}` : 'Tanpa Lokasi',
+        });
+      }
+    }
+    // Saat edit, rak asal tetap ditampilkan walau stoknya sekarang 0
+    const orig = this.originalMove();
+    if (orig) {
+      const key = `${orig.gudang ?? ''}|${orig.rak ?? ''}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          gudang: orig.gudang,
+          rak: orig.rak,
+          qty: 0,
+          key,
+          label: orig.gudang ? `${orig.gudang} — Rak ${orig.rak ?? '-'}` : 'Tanpa Lokasi',
+        });
+      }
+    }
+    return [...map.values()]
+      .filter((o) => o.qty > 0 || o.key === this.fLokasi())
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
 
-    if (batchesRes.error || ordersRes.error || materialsRes.error || stockRes.error) {
-      this.errorMsg.set(
-        'Gagal memuat data: ' +
-          (batchesRes.error?.message ??
-            ordersRes.error?.message ??
-            materialsRes.error?.message ??
-            stockRes.error?.message)
-      );
-      this.loading.set(false);
+  selectedRack = computed(
+    () => this.rackOptions().find((o) => o.key === this.fLokasi()) ?? null
+  );
+
+  originalMove = computed(() => {
+    const id = this.editingId();
+    if (!id) return null;
+    return this.batchMoves().find((m) => m.ref_id === id) ?? null;
+  });
+
+  // Stok rak yang boleh dipakai: saat edit di rak asal, bahan lama dianggap kembali dulu
+  effectiveRackQty = computed(() => {
+    const rack = this.selectedRack();
+    if (!rack) return null;
+    const batch = this.editingBatch();
+    const orig = this.originalMove();
+    if (batch && orig) {
+      const origKey = `${orig.gudang ?? ''}|${orig.rak ?? ''}`;
+      if (origKey === rack.key) {
+        return rack.qty + Number(batch.qty_bahan_terpakai) - Number(batch.sisa_bahan);
+      }
+    }
+    return rack.qty;
+  });
+
+  mergedOutputs = computed<PartQty[]>(() => {
+    const map = new Map<string, PartQty>();
+    for (const row of this.outputs()) {
+      const nama = row.nama.trim();
+      const qty = this.parseNum(row.qty);
+      if (!nama || !qty || qty <= 0) continue;
+      const key = nama.toLowerCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.qty += Math.round(qty);
+      } else {
+        map.set(key, { bagian: nama, qty: Math.round(qty) });
+      }
+    }
+    return [...map.values()];
+  });
+
+  totalHasil = computed(() => this.mergedOutputs().reduce((sum, o) => sum + o.qty, 0));
+
+  hasValidOutput = computed(() => this.mergedOutputs().length > 0);
+
+  async ngOnInit() {
+    await this.loadData();
+    this.loading.set(false);
+  }
+
+  async loadData() {
+    const [batchesRes, ordersRes, materialsRes, stockRes, panelRes, panelAllRes, movesRes] =
+      await Promise.all([
+        supabase
+          .from('cutting_batches')
+          .select('*, orders(no_order, style_id, status, styles(kode, nama)), materials(kode, nama, satuan)')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('orders')
+          .select('id, no_order, style_id, status, styles(kode, nama)')
+          .order('created_at', { ascending: false }),
+        supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
+        supabase
+          .from('stock_movements')
+          .select('material_id, gudang, rak, qty_masuk, qty_keluar')
+          .eq('jenis', 'bahan'),
+        supabase
+          .from('stock_movements')
+          .select('ref_id, bagian, qty_masuk')
+          .eq('jenis', 'panel')
+          .eq('sumber_transaksi', 'cutting'),
+        supabase
+          .from('stock_movements')
+          .select('order_id, bagian, qty_masuk, qty_keluar')
+          .eq('jenis', 'panel'),
+        supabase
+          .from('stock_movements')
+          .select('ref_id, gudang, rak, qty_keluar')
+          .eq('jenis', 'bahan')
+          .eq('sumber_transaksi', 'cutting')
+          .gt('qty_keluar', 0),
+      ]);
+
+    const firstError =
+      batchesRes.error ??
+      ordersRes.error ??
+      materialsRes.error ??
+      stockRes.error ??
+      panelRes.error ??
+      panelAllRes.error ??
+      movesRes.error;
+    if (firstError) {
+      this.errorMsg.set('Gagal memuat data: ' + firstError.message);
       return;
     }
 
@@ -109,13 +271,153 @@ export class Cutting implements OnInit {
     this.orders.set((ordersRes.data ?? []) as unknown as OrderRef[]);
     this.materials.set(materialsRes.data ?? []);
     this.stockSums.set((stockRes.data ?? []) as StockSum[]);
-    this.loading.set(false);
+    this.panelOut.set((panelRes.data ?? []) as PanelOutRow[]);
+    this.panelAll.set((panelAllRes.data ?? []) as PanelAllRow[]);
+    this.batchMoves.set((movesRes.data ?? []) as BatchMoveRow[]);
+  }
+
+  batchOutputs(batchId: string): PartQty[] {
+    const map = new Map<string, PartQty>();
+    for (const m of this.panelOut()) {
+      if (m.ref_id !== batchId) continue;
+      const bagian = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
+      const existing = map.get(bagian);
+      if (existing) {
+        existing.qty += Number(m.qty_masuk);
+      } else {
+        map.set(bagian, { bagian, qty: Number(m.qty_masuk) });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.bagian.localeCompare(b.bagian));
+  }
+
+  panelStockOf(orderId: string, bagian: string): number {
+    return this.panelAll()
+      .filter(
+        (m) =>
+          m.order_id === orderId &&
+          (m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum') === bagian
+      )
+      .reduce((sum, m) => sum + Number(m.qty_masuk) - Number(m.qty_keluar), 0);
+  }
+
+  addOutputRow() {
+    this.outputs.update((list) => [...list, { nama: '', qty: '' }]);
+  }
+
+  removeOutputRow(index: number) {
+    this.outputs.update((list) =>
+      list.length <= 1 ? [{ nama: '', qty: '' }] : list.filter((_, i) => i !== index)
+    );
+  }
+
+  updateOutputNama(index: number, value: string) {
+    this.outputs.update((list) =>
+      list.map((row, i) => (i === index ? { ...row, nama: value } : row))
+    );
+  }
+
+  updateOutputQty(index: number, event: Event) {
+    this.onQtyInput(event);
+    const value = (event.target as HTMLInputElement).value;
+    this.outputs.update((list) =>
+      list.map((row, i) => (i === index ? { ...row, qty: value } : row))
+    );
   }
 
   toggleForm() {
     const open = !this.showForm();
     this.showForm.set(open);
     if (open) requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  startEdit(batch: CuttingRow) {
+    this.editingId.set(batch.id);
+    this.fTanggal.set(batch.tanggal);
+    this.fOrderId.set(batch.order_id);
+    this.fMaterialId.set(batch.material_id);
+    const orig = this.batchMoves().find((m) => m.ref_id === batch.id);
+    this.fLokasi.set(orig ? `${orig.gudang ?? ''}|${orig.rak ?? ''}` : '');
+    this.fTerpakai.set(this.formatNum(Number(batch.qty_bahan_terpakai)));
+    const parts = this.batchOutputs(batch.id);
+    this.outputs.set(
+      parts.length > 0
+        ? parts.map((p) => ({ nama: p.bagian, qty: this.formatNum(p.qty) }))
+        : [{ nama: '', qty: '' }]
+    );
+    this.fRincian.set(batch.rincian ?? '');
+    this.fSisa.set(Number(batch.sisa_bahan) > 0 ? this.formatNum(Number(batch.sisa_bahan)) : '');
+    this.fCatatan.set(batch.catatan ?? '');
+    this.showForm.set(true);
+    requestAnimationFrame(() => {
+      this.animateFormIn();
+      document.querySelector('.cutting-form-panel')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  cancelEdit() {
+    this.editingId.set(null);
+    this.resetForm();
+    this.showForm.set(false);
+  }
+
+  resetForm() {
+    this.fTanggal.set(new Date().toLocaleDateString('en-CA'));
+    this.fOrderId.set('');
+    this.fMaterialId.set('');
+    this.fLokasi.set('');
+    this.fTerpakai.set('');
+    this.outputs.set([{ nama: '', qty: '' }]);
+    this.fRincian.set('');
+    this.fSisa.set('');
+    this.fCatatan.set('');
+  }
+
+  askDelete(batch: CuttingRow) {
+    this.batchToDelete.set(batch);
+  }
+
+  cancelDelete() {
+    this.batchToDelete.set(null);
+  }
+
+  async confirmDelete() {
+    const batch = this.batchToDelete();
+    if (!batch) return;
+
+    // Panel dari cutting ini tidak boleh sudah dipakai produksi
+    for (const p of this.batchOutputs(batch.id)) {
+      const stok = this.panelStockOf(batch.order_id, p.bagian);
+      if (stok < p.qty) {
+        this.batchToDelete.set(null);
+        this.errorMsg.set(
+          `Tidak bisa dihapus: panel "${p.bagian}" dari cutting ini sudah dipakai produksi (sisa stok ${this.formatNum(stok)} dari ${this.formatNum(p.qty)} pcs).`
+        );
+        return;
+      }
+    }
+
+    this.deleting.set(true);
+    const { error: movErr } = await supabase
+      .from('stock_movements')
+      .delete()
+      .eq('ref_id', batch.id);
+    if (movErr) {
+      this.deleting.set(false);
+      this.batchToDelete.set(null);
+      this.errorMsg.set('Gagal menghapus mutasi stok: ' + movErr.message);
+      return;
+    }
+    const { error } = await supabase.from('cutting_batches').delete().eq('id', batch.id);
+    this.deleting.set(false);
+    this.batchToDelete.set(null);
+    if (error) {
+      this.errorMsg.set('Gagal menghapus cutting: ' + error.message);
+      return;
+    }
+    if (this.editingId() === batch.id) this.cancelEdit();
+    this.errorMsg.set('');
+    await this.loadData();
   }
 
   animateFormIn() {
@@ -193,106 +495,166 @@ export class Cutting implements OnInit {
     });
   }
 
+  buildMovements(
+    batchId: string,
+    orderId: string,
+    material: MaterialRef,
+    rack: RackOption,
+    terpakai: number,
+    parts: PartQty[],
+    sisa: number
+  ): Record<string, unknown>[] {
+    const movements: Record<string, unknown>[] = [
+      {
+        tanggal: this.fTanggal(),
+        jenis: 'bahan',
+        material_id: material.id,
+        order_id: orderId,
+        gudang_asal: 'Gudang Bahan',
+        gudang: rack.gudang,
+        rak: rack.rak,
+        qty_masuk: 0,
+        qty_keluar: terpakai,
+        sumber_transaksi: 'cutting',
+        ref_id: batchId,
+        catatan: this.fCatatan().trim() || null,
+      },
+      ...parts.map((p) => ({
+        tanggal: this.fTanggal(),
+        jenis: 'panel',
+        material_id: null,
+        order_id: orderId,
+        gudang_tujuan: 'Cutting',
+        bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
+        qty_masuk: p.qty,
+        qty_keluar: 0,
+        sumber_transaksi: 'cutting',
+        ref_id: batchId,
+        catatan: this.fRincian().trim() || null,
+      })),
+    ];
+    if (sisa > 0) {
+      movements.push({
+        tanggal: this.fTanggal(),
+        jenis: 'bahan',
+        material_id: material.id,
+        order_id: orderId,
+        gudang_tujuan: 'Gudang Bahan',
+        gudang: rack.gudang,
+        rak: rack.rak,
+        qty_masuk: sisa,
+        qty_keluar: 0,
+        sumber_transaksi: 'cutting',
+        ref_id: batchId,
+        catatan: 'Sisa bahan kembali',
+      });
+    }
+    return movements;
+  }
+
   async addCutting() {
     const order = this.orders().find((o) => o.id === this.fOrderId());
     const material = this.selectedMaterial();
+    const rack = this.selectedRack();
     const terpakai = this.parseNum(this.fTerpakai());
-    const hasil = this.parseNum(this.fHasil());
+    const parts = this.mergedOutputs();
+    const totalHasil = this.totalHasil();
     const sisa = this.parseNum(this.fSisa()) ?? 0;
-    if (!order || !material || !terpakai || terpakai <= 0 || !hasil || hasil <= 0) return;
-    this.saving.set(true);
-
-    const { data, error } = await supabase
-      .from('cutting_batches')
-      .insert({
-        tanggal: this.fTanggal(),
-        order_id: order.id,
-        material_id: material.id,
-        qty_bahan_terpakai: terpakai,
-        qty_hasil: Math.round(hasil),
-        rincian: this.fRincian().trim() || null,
-        sisa_bahan: sisa,
-        catatan: this.fCatatan().trim() || null,
-      })
-      .select('*, orders(no_order, style_id, status, styles(kode, nama)), materials(kode, nama, satuan)')
-      .single();
-
-    if (error) {
-      this.saving.set(false);
-      this.errorMsg.set('Gagal menyimpan cutting: ' + error.message);
+    if (!order || !material || !rack || !terpakai || terpakai <= 0 || parts.length === 0) return;
+    const rackQty = this.effectiveRackQty() ?? rack.qty;
+    if (terpakai > rackQty) {
+      this.errorMsg.set(
+        `Bahan terpakai (${this.formatNum(terpakai)}) melebihi stok di ${rack.label} (${this.formatNum(rackQty)} ${material.satuan}).`
+      );
       return;
     }
 
-    const batch = data as CuttingRow;
-    const movements: Record<string, unknown>[] = [
-  {
-    tanggal: this.fTanggal(),
-    jenis: 'bahan',
-    material_id: material.id,
-    order_id: order.id,
-    gudang_asal: 'Gudang Bahan',
-    qty_masuk: 0,
-    qty_keluar: terpakai,
-    sumber_transaksi: 'cutting',
-    ref_id: batch.id,
-    catatan: this.fCatatan().trim() || null,
-  },
-  {
-    tanggal: this.fTanggal(),
-    jenis: 'panel',
-    material_id: null,
-    order_id: order.id,
-    gudang_tujuan: 'Cutting',
-    qty_masuk: Math.round(hasil),
-    qty_keluar: 0,
-    sumber_transaksi: 'cutting',
-    ref_id: batch.id,
-    catatan: this.fRincian().trim() || null,
-  },
-];
-if (sisa > 0) {
-  movements.push({
-    tanggal: this.fTanggal(),
-    jenis: 'bahan',
-    material_id: material.id,
-    order_id: order.id,
-    gudang_tujuan: 'Gudang Bahan',
-    qty_masuk: sisa,
-    qty_keluar: 0,
-    sumber_transaksi: 'cutting',
-    ref_id: batch.id,
-    catatan: 'Sisa bahan kembali',
-  });
-}
+    const editing = this.editingBatch();
+    // Saat edit: panel tidak boleh dikurangi di bawah yang sudah dipakai produksi
+    if (editing) {
+      for (const old of this.batchOutputs(editing.id)) {
+        const baru = parts.find((p) => p.bagian === old.bagian)?.qty ?? 0;
+        const terpakaiProduksi = old.qty - this.panelStockOf(editing.order_id, old.bagian);
+        if (baru < terpakaiProduksi) {
+          this.errorMsg.set(
+            `Tidak bisa diubah: panel "${old.bagian}" sudah dipakai produksi ${this.formatNum(terpakaiProduksi)} pcs, hasil baru tidak boleh kurang dari itu.`
+          );
+          return;
+        }
+      }
+    }
 
-    const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+    this.saving.set(true);
+    const batchPayload = {
+      tanggal: this.fTanggal(),
+      order_id: order.id,
+      material_id: material.id,
+      qty_bahan_terpakai: terpakai,
+      qty_hasil: totalHasil,
+      rincian: this.fRincian().trim() || null,
+      sisa_bahan: sisa,
+      catatan: this.fCatatan().trim() || null,
+    };
+
+    let batchId: string;
+    if (editing) {
+      // Ganti mutasi lama dengan yang baru (hapus dulu, baru update batch)
+      const { error: delErr } = await supabase
+        .from('stock_movements')
+        .delete()
+        .eq('ref_id', editing.id);
+      if (delErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal mengganti mutasi stok lama: ' + delErr.message);
+        return;
+      }
+      const movements = this.buildMovements(editing.id, order.id, material, rack, terpakai, parts, sisa);
+      const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan mutasi stok baru: ' + movErr.message);
+        return;
+      }
+      const { error } = await supabase
+        .from('cutting_batches')
+        .update(batchPayload)
+        .eq('id', editing.id);
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Mutasi stok sudah diganti, tapi gagal mengubah cutting: ' + error.message);
+        return;
+      }
+      batchId = editing.id;
+    } else {
+      const { data, error } = await supabase
+        .from('cutting_batches')
+        .insert(batchPayload)
+        .select('id')
+        .single();
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan cutting: ' + error.message);
+        return;
+      }
+      batchId = (data as { id: string }).id;
+      const movements = this.buildMovements(batchId, order.id, material, rack, terpakai, parts, sisa);
+      const { error: movErr } = await supabase.from('stock_movements').insert(movements);
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Cutting tersimpan, tapi mutasi stok gagal: ' + movErr.message);
+        return;
+      }
+    }
 
     if (order.status === 'Baru') {
       await supabase.from('orders').update({ status: 'Cutting' }).eq('id', order.id);
-      this.orders.update((list) =>
-        list.map((o) => (o.id === order.id ? { ...o, status: 'Cutting' } : o))
-      );
     }
 
     this.saving.set(false);
-    this.batches.update((list) => [batch, ...list]);
-    this.stockSums.update((list) => [
-      ...list,
-      { material_id: material.id, qty_masuk: 0, qty_keluar: terpakai },
-      ...(sisa > 0 ? [{ material_id: material.id, qty_masuk: sisa, qty_keluar: 0 }] : []),
-    ]);
-    if (movErr) {
-      this.errorMsg.set('Cutting tersimpan, tapi mutasi stok gagal: ' + movErr.message);
-      return;
-    }
     this.errorMsg.set('');
-
-    this.fMaterialId.set('');
-    this.fTerpakai.set('');
-    this.fHasil.set('');
-    this.fRincian.set('');
-    this.fSisa.set('');
-    this.fCatatan.set('');
+    this.editingId.set(null);
+    this.resetForm();
+    await this.loadData();
 
     animate('.cutting-form-panel', {
       opacity: [1, 0],
@@ -302,7 +664,7 @@ if (sisa > 0) {
     });
     setTimeout(() => {
       this.showForm.set(false);
-      requestAnimationFrame(() => this.animateNewRow());
+      if (!editing) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }
 }
