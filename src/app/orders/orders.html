@@ -17,8 +17,8 @@
     <app-loader />
   } @else {
     @if (showForm()) {
-  <section class="panel order-form-panel">
-        <h2>Order Baru</h2>
+      <section class="panel order-form-panel">
+        <h2>{{ editingId() ? 'Edit Order' : 'Order Baru' }}</h2>
         <div class="form-grid form-grid-2">
           <label>
             No Order
@@ -26,23 +26,23 @@
           </label>
           <label>
             Buyer
-            <select [value]="fBuyerId()" (change)="fBuyerId.set($any($event.target).value)">
-              <option value="">Pilih buyer…</option>
+            <select (change)="fBuyerId.set($any($event.target).value)">
+              <option value="" [selected]="!fBuyerId()">Pilih buyer…</option>
               @for (b of buyers(); track b.id) {
-                <option [value]="b.id">{{ b.nama }}</option>
+                <option [value]="b.id" [selected]="b.id === fBuyerId()">{{ b.nama }}</option>
               }
             </select>
           </label>
           <label>
-  Buyer Baru (opsional)
-  <input type="text" placeholder="cth: PT Buyer Baru" [value]="fBuyerBaru()" (input)="fBuyerBaru.set($any($event.target).value)" />
-</label>
+            Buyer Baru (opsional)
+            <input type="text" placeholder="cth: PT Buyer Baru" [value]="fBuyerBaru()" (input)="fBuyerBaru.set($any($event.target).value)" />
+          </label>
           <label>
             Style
-            <select [value]="fStyleId()" (change)="fStyleId.set($any($event.target).value)">
-              <option value="">Pilih style…</option>
+            <select (change)="fStyleId.set($any($event.target).value)">
+              <option value="" [selected]="!fStyleId()">Pilih style…</option>
               @for (s of styles(); track s.id) {
-                <option [value]="s.id">{{ s.kode }} — {{ s.nama }}</option>
+                <option [value]="s.id" [selected]="s.id === fStyleId()">{{ s.kode }} — {{ s.nama }}</option>
               }
             </select>
           </label>
@@ -63,8 +63,11 @@
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
           <button type="button" class="btn-primary" (click)="addOrder()" [disabled]="!fNoOrder().trim() || !fStyleId() || !fQty().trim() || saving()">
-            Simpan Order
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Order' }}
           </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
         </div>
       </section>
     }
@@ -84,6 +87,7 @@
                 <th>Rincian</th>
                 <th>Target Selesai</th>
                 <th>Status</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -96,6 +100,12 @@
                   <td>{{ o.rincian ?? '-' }}</td>
                   <td>{{ formatDate(o.target_selesai) }}</td>
                   <td><span class="badge">{{ o.status }}</span></td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(o)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(o)">Hapus</button>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -103,5 +113,23 @@
         </div>
       }
     </section>
+  }
+
+  @if (orderToDelete(); as o) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Order?</h3>
+        <p>
+          Order {{ o.no_order }} ({{ o.styles?.kode }} {{ o.styles?.nama }}, {{ formatNum(o.qty_order) }} pcs)
+          akan dihapus permanen.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

@@ -27,29 +27,29 @@
           </label>
           <label>
             Order
-            <select [value]="fOrderId()" (change)="fOrderId.set($any($event.target).value)">
-              <option value="">Pilih order…</option>
+            <select (change)="fOrderId.set($any($event.target).value)">
+              <option value="" [selected]="!fOrderId()">Pilih order…</option>
               @for (o of orders(); track o.id) {
-                <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
+                <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
           </label>
           <label>
             Bahan
-            <select [value]="fMaterialId()" (change)="fMaterialId.set($any($event.target).value); fLokasi.set('')">
-              <option value="">Pilih bahan…</option>
+            <select (change)="fMaterialId.set($any($event.target).value); fLokasi.set('')">
+              <option value="" [selected]="!fMaterialId()">Pilih bahan…</option>
               @for (m of materials(); track m.id) {
-                <option [value]="m.id">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
+                <option [value]="m.id" [selected]="m.id === fMaterialId()">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
               }
             </select>
           </label>
           @if (selectedMaterial()) {
             <label>
               Ambil dari Rak
-              <select [value]="fLokasi()" (change)="fLokasi.set($any($event.target).value)">
-                <option value="">Pilih rak…</option>
+              <select (change)="fLokasi.set($any($event.target).value)">
+                <option value="" [selected]="!fLokasi()">Pilih rak…</option>
                 @for (r of rackOptions(); track r.key) {
-                  <option [value]="r.key">{{ r.label }} — tersedia {{ formatNum(r.qty) }} {{ selectedMaterial()!.satuan }}</option>
+                  <option [value]="r.key" [selected]="r.key === fLokasi()">{{ r.label }} — tersedia {{ formatNum(r.qty) }} {{ selectedMaterial()!.satuan }}</option>
                 }
               </select>
             </label>

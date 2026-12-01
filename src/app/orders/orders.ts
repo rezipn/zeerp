@@ -39,11 +39,16 @@ export class Orders implements OnInit {
   orders = signal<Order[]>([]);
   buyers = signal<Buyer[]>([]);
   styles = signal<StyleRef[]>([]);
+  usedOrderIds = signal<Set<string>>(new Set());
   loading = signal(true);
   errorMsg = signal('');
 
   showForm = signal(false);
   saving = signal(false);
+  editingId = signal<string | null>(null);
+  orderToDelete = signal<Order | null>(null);
+  deleting = signal(false);
+
   fNoOrder = signal('');
   fBuyerId = signal('');
   fBuyerBaru = signal('');
@@ -63,37 +68,112 @@ export class Orders implements OnInit {
   });
 
   async ngOnInit() {
-    const [ordersRes, buyersRes, stylesRes] = await Promise.all([
+    await this.loadData();
+    this.loading.set(false);
+  }
+
+  async loadData() {
+    const [ordersRes, buyersRes, stylesRes, cuttingRes, productionRes] = await Promise.all([
       supabase
         .from('orders')
         .select('*, buyers(nama), styles(kode, nama)')
         .order('created_at', { ascending: false }),
       supabase.from('buyers').select('id, nama').order('nama'),
       supabase.from('styles').select('id, kode, nama').order('kode'),
+      supabase.from('cutting_batches').select('order_id'),
+      supabase.from('production_batches').select('order_id'),
     ]);
 
-    if (ordersRes.error || buyersRes.error || stylesRes.error) {
-      this.errorMsg.set(
-        'Gagal memuat data: ' +
-          (ordersRes.error?.message ?? buyersRes.error?.message ?? stylesRes.error?.message)
-      );
-      this.loading.set(false);
+    const firstError =
+      ordersRes.error ?? buyersRes.error ?? stylesRes.error ?? cuttingRes.error ?? productionRes.error;
+    if (firstError) {
+      this.errorMsg.set('Gagal memuat data: ' + firstError.message);
       return;
     }
 
     this.orders.set((ordersRes.data ?? []) as Order[]);
     this.buyers.set(buyersRes.data ?? []);
     this.styles.set(stylesRes.data ?? []);
-    this.loading.set(false);
+    const used = new Set<string>();
+    for (const r of (cuttingRes.data ?? []) as { order_id: string }[]) used.add(r.order_id);
+    for (const r of (productionRes.data ?? []) as { order_id: string }[]) used.add(r.order_id);
+    this.usedOrderIds.set(used);
   }
 
   toggleForm() {
     const open = !this.showForm();
     this.showForm.set(open);
     if (open) {
-      this.fNoOrder.set(this.nextNoOrder());
+      if (!this.editingId()) this.fNoOrder.set(this.nextNoOrder());
       requestAnimationFrame(() => this.animateFormIn());
     }
+  }
+
+  startEdit(order: Order) {
+    this.editingId.set(order.id);
+    this.fNoOrder.set(order.no_order);
+    this.fBuyerId.set(order.buyer_id ?? '');
+    this.fBuyerBaru.set('');
+    this.fStyleId.set(order.style_id);
+    this.fQty.set(this.formatNum(Number(order.qty_order)));
+    this.fRincian.set(order.rincian ?? '');
+    this.fTarget.set(order.target_selesai ?? '');
+    this.fCatatan.set(order.catatan ?? '');
+    this.showForm.set(true);
+    requestAnimationFrame(() => {
+      this.animateFormIn();
+      document.querySelector('.order-form-panel')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  cancelEdit() {
+    this.editingId.set(null);
+    this.resetForm();
+    this.showForm.set(false);
+  }
+
+  resetForm() {
+    this.fNoOrder.set('');
+    this.fBuyerId.set('');
+    this.fBuyerBaru.set('');
+    this.fStyleId.set('');
+    this.fQty.set('');
+    this.fRincian.set('');
+    this.fTarget.set('');
+    this.fCatatan.set('');
+  }
+
+  askDelete(order: Order) {
+    this.orderToDelete.set(order);
+  }
+
+  cancelDelete() {
+    this.orderToDelete.set(null);
+  }
+
+  async confirmDelete() {
+    const order = this.orderToDelete();
+    if (!order) return;
+
+    if (this.usedOrderIds().has(order.id)) {
+      this.orderToDelete.set(null);
+      this.errorMsg.set(
+        `Tidak bisa dihapus: order ${order.no_order} sudah punya data cutting/produksi. Hapus data itu dulu kalau memang mau menghapus order ini.`
+      );
+      return;
+    }
+
+    this.deleting.set(true);
+    const { error } = await supabase.from('orders').delete().eq('id', order.id);
+    this.deleting.set(false);
+    this.orderToDelete.set(null);
+    if (error) {
+      this.errorMsg.set('Gagal menghapus order: ' + error.message);
+      return;
+    }
+    if (this.editingId() === order.id) this.cancelEdit();
+    this.errorMsg.set('');
+    await this.loadData();
   }
 
   animateFormIn() {
@@ -176,6 +256,15 @@ export class Orders implements OnInit {
     const styleId = this.fStyleId();
     const qty = this.parseNum(this.fQty());
     if (!noOrder || !styleId || !qty) return;
+
+    const duplicate = this.orders().some(
+      (o) => o.no_order === noOrder && o.id !== this.editingId()
+    );
+    if (duplicate) {
+      this.errorMsg.set(`No Order "${noOrder}" sudah dipakai order lain.`);
+      return;
+    }
+
     this.saving.set(true);
 
     let buyerId = this.fBuyerId() || null;
@@ -197,34 +286,31 @@ export class Orders implements OnInit {
       );
     }
 
-    const { data, error } = await supabase
-      .from('orders')
-      .insert({
-        no_order: noOrder,
-        buyer_id: buyerId,
-        style_id: styleId,
-        qty_order: Math.round(qty),
-        rincian: this.fRincian().trim() || null,
-        target_selesai: this.fTarget() || null,
-        catatan: this.fCatatan().trim() || null,
-      })
-      .select('*, buyers(nama), styles(kode, nama)')
-      .single();
+    const payload = {
+      no_order: noOrder,
+      buyer_id: buyerId,
+      style_id: styleId,
+      qty_order: Math.round(qty),
+      rincian: this.fRincian().trim() || null,
+      target_selesai: this.fTarget() || null,
+      catatan: this.fCatatan().trim() || null,
+    };
+
+    const editingId = this.editingId();
+    const { error } = editingId
+      ? await supabase.from('orders').update(payload).eq('id', editingId)
+      : await supabase.from('orders').insert(payload);
+
     this.saving.set(false);
     if (error) {
-      this.errorMsg.set('Gagal menambah order: ' + error.message);
+      this.errorMsg.set('Gagal menyimpan order: ' + error.message);
       return;
     }
     this.errorMsg.set('');
-    this.orders.update((list) => [data as Order, ...list]);
-    this.fNoOrder.set('');
-    this.fBuyerId.set('');
-    this.fBuyerBaru.set('');
-    this.fStyleId.set('');
-    this.fQty.set('');
-    this.fRincian.set('');
-    this.fTarget.set('');
-    this.fCatatan.set('');
+    this.editingId.set(null);
+    this.resetForm();
+    await this.loadData();
+
     animate('.order-form-panel', {
       opacity: [1, 0],
       y: [0, -8],
@@ -233,7 +319,7 @@ export class Orders implements OnInit {
     });
     setTimeout(() => {
       this.showForm.set(false);
-      requestAnimationFrame(() => this.animateNewRow());
+      if (!editingId) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }
 }

@@ -18,7 +18,7 @@
   } @else {
     @if (showForm()) {
       <section class="panel receipt-form-panel">
-        <h2>Penerimaan Baru</h2>
+        <h2>{{ editingId() ? 'Edit Penerimaan' : 'Penerimaan Baru' }}</h2>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -26,10 +26,10 @@
           </label>
           <label>
             Supplier
-            <select [value]="fSupplierId()" (change)="fSupplierId.set($any($event.target).value)">
-              <option value="">Pilih supplier…</option>
+            <select (change)="fSupplierId.set($any($event.target).value)">
+              <option value="" [selected]="!fSupplierId()">Pilih supplier…</option>
               @for (s of suppliers(); track s.id) {
-                <option [value]="s.id">{{ s.nama }}</option>
+                <option [value]="s.id" [selected]="s.id === fSupplierId()">{{ s.nama }}</option>
               }
             </select>
           </label>
@@ -39,10 +39,10 @@
           </label>
           <label>
             Bahan
-            <select [value]="fMaterialId()" (change)="fMaterialId.set($any($event.target).value)">
-              <option value="">Pilih bahan…</option>
+            <select (change)="fMaterialId.set($any($event.target).value)">
+              <option value="" [selected]="!fMaterialId()">Pilih bahan…</option>
               @for (m of materials(); track m.id) {
-                <option [value]="m.id">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
+                <option [value]="m.id" [selected]="m.id === fMaterialId()">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
               }
             </select>
           </label>
@@ -52,9 +52,9 @@
           </label>
           <label>
             Gudang
-            <select [value]="fGudang()" (change)="fGudang.set($any($event.target).value)">
-              <option value="Fabric">Fabric</option>
-              <option value="Asesoris">Asesoris</option>
+            <select (change)="fGudang.set($any($event.target).value)">
+              <option value="Fabric" [selected]="fGudang() === 'Fabric'">Fabric</option>
+              <option value="Asesoris" [selected]="fGudang() === 'Asesoris'">Asesoris</option>
             </select>
           </label>
           <label>
@@ -74,8 +74,11 @@
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
           <button type="button" class="btn-primary" (click)="addReceipt()" [disabled]="!fMaterialId() || !fQty().trim() || saving()">
-            Simpan Penerimaan
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Penerimaan' }}
           </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
         </div>
       </section>
     }
@@ -96,6 +99,7 @@
                 <th>Rak</th>
                 <th>No Lot</th>
                 <th>Ref Dokumen</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -109,6 +113,12 @@
                   <td>{{ r.rak ?? '-' }}</td>
                   <td>{{ r.no_lot ?? '-' }}</td>
                   <td>{{ r.ref_dokumen ?? '-' }}</td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(r)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(r)">Hapus</button>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -116,5 +126,23 @@
         </div>
       }
     </section>
+  }
+
+  @if (receiptToDelete(); as r) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Barang Masuk?</h3>
+        <p>
+          Penerimaan {{ r.materials?.kode }} {{ r.materials?.nama }} ({{ formatNum(r.qty) }} {{ r.satuan ?? r.materials?.satuan }},
+          {{ r.gudang ?? '-' }} Rak {{ r.rak ?? '-' }}) akan dihapus dan stoknya ditarik dari Gudang Bahan.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

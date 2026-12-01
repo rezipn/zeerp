@@ -67,10 +67,10 @@
           </label>
           <label>
             Order
-            <select [value]="fOrderId()" (change)="fOrderId.set($any($event.target).value)">
-              <option value="">Pilih order…</option>
+            <select (change)="fOrderId.set($any($event.target).value)">
+              <option value="" [selected]="!fOrderId()">Pilih order…</option>
               @for (o of orders(); track o.id) {
-                <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
+                <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
           </label>
