@@ -51,6 +51,17 @@
             <input type="text" inputmode="decimal" placeholder="0" [value]="fQty()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fQty.set($any($event.target).value)" />
           </label>
           <label>
+            Harga per Pcs
+            <input type="text" inputmode="decimal" placeholder="0" [value]="fHarga()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fHarga.set($any($event.target).value)" />
+          </label>
+          <label>
+            Mata Uang
+            <select (change)="fMataUang.set($any($event.target).value)">
+              <option value="IDR" [selected]="fMataUang() === 'IDR'">IDR (Rp)</option>
+              <option value="USD" [selected]="fMataUang() === 'USD'">USD ($)</option>
+            </select>
+          </label>
+          <label>
             Rincian Size / Warna
             <input type="text" placeholder="cth: S:100, M:200, L:200 / Hitam" [value]="fRincian()" (input)="fRincian.set($any($event.target).value)" />
           </label>
@@ -84,6 +95,8 @@
                 <th>Buyer</th>
                 <th>Style</th>
                 <th>Qty</th>
+                <th>Harga/Pcs</th>
+                <th>Nilai Order</th>
                 <th>Rincian</th>
                 <th>Target Selesai</th>
                 <th>Status</th>
@@ -97,6 +110,8 @@
                   <td>{{ o.buyers?.nama ?? '-' }}</td>
                   <td>{{ o.styles?.kode }} {{ o.styles?.nama }}</td>
                   <td>{{ formatNum(o.qty_order) }} pcs</td>
+                  <td>{{ o.harga_pcs !== null ? formatMoney(o.harga_pcs, o.mata_uang) : '-' }}</td>
+                  <td>{{ nilaiOrder(o) }}</td>
                   <td>{{ o.rincian ?? '-' }}</td>
                   <td>{{ formatDate(o.target_selesai) }}</td>
                   <td><span class="badge">{{ o.status }}</span></td>

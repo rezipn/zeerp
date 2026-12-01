@@ -16,6 +16,7 @@ import { Leftover } from './leftover/leftover';
 import { UserManagement } from './user-management/user-management';
 import { PurchaseOrders } from './purchase-orders/purchase-orders';
 import { Smv } from './smv/smv';
+import { Invoices } from './invoices/invoices';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -81,6 +82,11 @@ export const routes: Routes = [
         component: Leftover,
         canActivate: [roleGuard(['admin', 'gudang'])],
       },
+      {
+  path: 'operasional/invoice',
+  component: Invoices,
+  canActivate: [roleGuard(['admin', 'gudang'])],
+},
       {
         path: 'admin/users',
         component: UserManagement,

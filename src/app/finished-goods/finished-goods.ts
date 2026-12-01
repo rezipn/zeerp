@@ -13,12 +13,23 @@ interface OrderRef {
   buyers: { nama: string } | null;
 }
 
+interface SizeRow {
+  size: string;
+  qty: number;
+}
+
 interface ShipmentRow {
   id: string;
   tanggal: string;
   order_id: string;
   qty_kirim: number;
+  no_sj: string | null;
   tujuan: string | null;
+  alamat_tujuan: string | null;
+  penerima: string | null;
+  kendaraan: string | null;
+  sopir: string | null;
+  rincian: SizeRow[] | null;
   ref_dokumen: string | null;
   catatan: string | null;
   created_at: string;
@@ -31,6 +42,19 @@ interface MovementSum {
   qty_keluar: number;
 }
 
+interface PoSettings {
+  id: number;
+  nama_perusahaan: string;
+  alamat: string | null;
+  telepon: string | null;
+  logo: string | null;
+}
+
+interface SizeDraft {
+  size: string;
+  qty: string;
+}
+
 @Component({
   imports: [Loader],
   selector: 'app-finished-goods',
@@ -41,17 +65,29 @@ export class FinishedGoods implements OnInit {
   shipments = signal<ShipmentRow[]>([]);
   orders = signal<OrderRef[]>([]);
   fgMovements = signal<MovementSum[]>([]);
+  settings = signal<PoSettings | null>(null);
   loading = signal(true);
   errorMsg = signal('');
 
   showForm = signal(false);
   saving = signal(false);
+  editingId = signal<string | null>(null);
+  shipmentToDelete = signal<ShipmentRow | null>(null);
+  deleting = signal(false);
+  printShipment = signal<ShipmentRow | null>(null);
+
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
+  fNoSj = signal('');
   fOrderId = signal('');
   fQty = signal('');
   fTujuan = signal('');
+  fAlamatTujuan = signal('');
+  fPenerima = signal('');
+  fKendaraan = signal('');
+  fSopir = signal('');
   fRefDokumen = signal('');
   fCatatan = signal('');
+  sizes = signal<SizeDraft[]>([{ size: '', qty: '' }]);
 
   fgStock = computed(() => {
     const map = new Map<string, number>();
@@ -82,13 +118,29 @@ export class FinishedGoods implements OnInit {
 
   selectedOrder = computed(() => this.orders().find((o) => o.id === this.fOrderId()) ?? null);
 
+  editingShipment = computed(
+    () => this.shipments().find((s) => s.id === this.editingId()) ?? null,
+  );
+
   fgAvailable = computed(() => {
     const id = this.fOrderId();
     return id ? (this.fgStock().get(id) ?? 0) : null;
   });
 
+  totalSize = computed(() =>
+    this.sizes().reduce((sum, r) => sum + (this.parseNum(r.qty) ?? 0), 0),
+  );
+
+  hasSizes = computed(() => this.sizes().some((r) => r.size.trim() || r.qty.trim()));
+
   async ngOnInit() {
-    const [shipmentsRes, ordersRes, fgRes] = await Promise.all([
+    window.addEventListener('afterprint', () => this.printShipment.set(null));
+    await this.loadData();
+    this.loading.set(false);
+  }
+
+  async loadData() {
+    const [shipmentsRes, ordersRes, fgRes, settingsRes] = await Promise.all([
       supabase
         .from('shipments')
         .select(
@@ -100,6 +152,7 @@ export class FinishedGoods implements OnInit {
         .select('id, no_order, style_id, qty_order, status, styles(kode, nama), buyers(nama)')
         .order('created_at', { ascending: false }),
       supabase.from('stock_movements').select('order_id, qty_masuk, qty_keluar').eq('jenis', 'fg'),
+      supabase.from('po_settings').select('*').eq('id', 1).single(),
     ]);
 
     if (shipmentsRes.error || ordersRes.error || fgRes.error) {
@@ -107,20 +160,51 @@ export class FinishedGoods implements OnInit {
         'Gagal memuat data: ' +
           (shipmentsRes.error?.message ?? ordersRes.error?.message ?? fgRes.error?.message),
       );
-      this.loading.set(false);
       return;
     }
 
     this.shipments.set((shipmentsRes.data ?? []) as ShipmentRow[]);
     this.orders.set((ordersRes.data ?? []) as unknown as OrderRef[]);
     this.fgMovements.set((fgRes.data ?? []) as MovementSum[]);
-    this.loading.set(false);
+    if (!settingsRes.error) this.settings.set(settingsRes.data as PoSettings);
+  }
+
+  async refreshOrderStatus(orderId: string) {
+    const order = this.orders().find((o) => o.id === orderId);
+    if (!order) return;
+    const total = this.shippedTotal().get(orderId) ?? 0;
+    const shouldBe =
+      total >= Number(order.qty_order)
+        ? 'Selesai'
+        : order.status === 'Selesai'
+          ? 'Finishing'
+          : order.status;
+    if (shouldBe !== order.status) {
+      await supabase.from('orders').update({ status: shouldBe }).eq('id', orderId);
+      this.orders.update((list) =>
+        list.map((o) => (o.id === orderId ? { ...o, status: shouldBe } : o)),
+      );
+    }
+  }
+
+  nextSjNumber(): string {
+    const d = this.fTanggal().replace(/-/g, '');
+    const count = this.shipments().filter((s) => s.tanggal === this.fTanggal()).length;
+    return `SJ-${d}-${String(count + 1).padStart(3, '0')}`;
+  }
+
+  onTanggalChange(value: string) {
+    this.fTanggal.set(value);
+    if (!this.editingId()) this.fNoSj.set(this.nextSjNumber());
   }
 
   toggleForm() {
     const open = !this.showForm();
     this.showForm.set(open);
-    if (open) requestAnimationFrame(() => this.animateFormIn());
+    if (open) {
+      if (!this.fNoSj()) this.fNoSj.set(this.nextSjNumber());
+      requestAnimationFrame(() => this.animateFormIn());
+    }
   }
 
   pickOrder(id: string) {
@@ -131,8 +215,120 @@ export class FinishedGoods implements OnInit {
     }
     if (!this.showForm()) {
       this.showForm.set(true);
+      if (!this.fNoSj()) this.fNoSj.set(this.nextSjNumber());
       requestAnimationFrame(() => this.animateFormIn());
     }
+  }
+
+  startEdit(s: ShipmentRow) {
+    this.editingId.set(s.id);
+    this.fTanggal.set(s.tanggal);
+    this.fNoSj.set(s.no_sj ?? s.ref_dokumen ?? '');
+    this.fOrderId.set(s.order_id);
+    this.fQty.set(this.formatNum(Number(s.qty_kirim)));
+    this.fTujuan.set(s.tujuan ?? '');
+    this.fAlamatTujuan.set(s.alamat_tujuan ?? '');
+    this.fPenerima.set(s.penerima ?? '');
+    this.fKendaraan.set(s.kendaraan ?? '');
+    this.fSopir.set(s.sopir ?? '');
+    this.fRefDokumen.set(s.ref_dokumen ?? '');
+    this.fCatatan.set(s.catatan ?? '');
+    this.sizes.set(
+      s.rincian && s.rincian.length > 0
+        ? s.rincian.map((r) => ({ size: r.size, qty: this.formatNum(Number(r.qty)) }))
+        : [{ size: '', qty: '' }],
+    );
+    this.showForm.set(true);
+    requestAnimationFrame(() => {
+      this.animateFormIn();
+      document.querySelector('.shipment-form-panel')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  cancelEdit() {
+    this.editingId.set(null);
+    this.resetForm();
+    this.showForm.set(false);
+  }
+
+  resetForm() {
+    this.fTanggal.set(new Date().toLocaleDateString('en-CA'));
+    this.fQty.set('');
+    this.fNoSj.set('');
+    this.fAlamatTujuan.set('');
+    this.fPenerima.set('');
+    this.fKendaraan.set('');
+    this.fSopir.set('');
+    this.fRefDokumen.set('');
+    this.fCatatan.set('');
+    this.sizes.set([{ size: '', qty: '' }]);
+  }
+
+  askDelete(s: ShipmentRow) {
+    this.shipmentToDelete.set(s);
+  }
+
+  cancelDelete() {
+    this.shipmentToDelete.set(null);
+  }
+
+  async confirmDelete() {
+    const s = this.shipmentToDelete();
+    if (!s) return;
+    this.deleting.set(true);
+    const { error: movErr } = await supabase
+      .from('stock_movements')
+      .delete()
+      .eq('ref_id', s.id);
+    if (movErr) {
+      this.deleting.set(false);
+      this.shipmentToDelete.set(null);
+      this.errorMsg.set('Gagal menghapus mutasi stok: ' + movErr.message);
+      return;
+    }
+    const { error } = await supabase.from('shipments').delete().eq('id', s.id);
+    this.deleting.set(false);
+    this.shipmentToDelete.set(null);
+    if (error) {
+      this.errorMsg.set('Gagal menghapus pengiriman: ' + error.message);
+      return;
+    }
+    if (this.editingId() === s.id) this.cancelEdit();
+    this.errorMsg.set('');
+    await this.loadData();
+    await this.refreshOrderStatus(s.order_id);
+  }
+
+  addSizeRow() {
+    this.sizes.update((list) => [...list, { size: '', qty: '' }]);
+  }
+
+  removeSizeRow(index: number) {
+    this.sizes.update((list) => (list.length > 1 ? list.filter((_, i) => i !== index) : list));
+  }
+
+  updateSizeName(index: number, value: string) {
+    this.sizes.update((list) => list.map((r, i) => (i === index ? { ...r, size: value } : r)));
+  }
+
+  updateSizeQty(index: number, event: Event) {
+    this.onQtyInput(event);
+    const value = (event.target as HTMLInputElement).value;
+    this.sizes.update((list) => list.map((r, i) => (i === index ? { ...r, qty: value } : r)));
+  }
+
+  sjNumber(s: ShipmentRow): string {
+    return s.no_sj ?? s.ref_dokumen ?? '-';
+  }
+
+  printSj(s: ShipmentRow) {
+    this.printShipment.set(s);
+    setTimeout(() => window.print(), 150);
+  }
+
+  printRows(s: ShipmentRow): SizeRow[] {
+    if (s.rincian && s.rincian.length > 0) return s.rincian;
+    return [{ size: '-', qty: Number(s.qty_kirim) }];
   }
 
   animateFormIn() {
@@ -210,76 +406,142 @@ export class FinishedGoods implements OnInit {
     });
   }
 
+  formatDateLong(d: string | null): string {
+    if (!d) return '-';
+    return new Date(d + 'T00:00:00').toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  }
+
+  buildMovement(shipmentId: string, orderId: string, qtyInt: number) {
+    return {
+      tanggal: this.fTanggal(),
+      jenis: 'fg',
+      material_id: null,
+      order_id: orderId,
+      gudang_asal: 'Gudang FG',
+      qty_masuk: 0,
+      qty_keluar: qtyInt,
+      sumber_transaksi: 'pengiriman',
+      ref_id: shipmentId,
+      catatan: this.fRefDokumen().trim() || null,
+    };
+  }
+
   async addShipment() {
     const order = this.selectedOrder();
     const qty = this.parseNum(this.fQty());
     if (!order || !qty || qty <= 0) return;
     const qtyInt = Math.round(qty);
-    const available = this.fgAvailable() ?? 0;
+    const editing = this.editingShipment();
+
+    // Pengaman stok FG: saat edit, qty lama dikembalikan dulu ke stok
+    const available =
+      (this.fgAvailable() ?? 0) +
+      (editing && editing.order_id === order.id ? Number(editing.qty_kirim) : 0);
     if (qtyInt > available) {
       this.errorMsg.set(
         `Qty kirim (${this.formatNum(qtyInt)}) melebihi stok FG order ini (${this.formatNum(available)} pcs).`,
       );
       return;
     }
-    this.saving.set(true);
 
-    const { data, error } = await supabase
-      .from('shipments')
-      .insert({
-        tanggal: this.fTanggal(),
-        order_id: order.id,
-        qty_kirim: qtyInt,
-        tujuan: this.fTujuan().trim() || null,
-        ref_dokumen: this.fRefDokumen().trim() || null,
-        catatan: this.fCatatan().trim() || null,
-      })
-      .select('*, orders(no_order, style_id, qty_order, status, styles(kode, nama), buyers(nama))')
-      .single();
-
-    if (error) {
-      this.saving.set(false);
-      this.errorMsg.set('Gagal menyimpan pengiriman: ' + error.message);
-      return;
+    let rincian: SizeRow[] | null = null;
+    if (this.hasSizes()) {
+      const rows: SizeRow[] = [];
+      for (const r of this.sizes()) {
+        if (!r.size.trim() && !r.qty.trim()) continue;
+        const q = this.parseNum(r.qty);
+        if (!r.size.trim() || !q || q <= 0) {
+          this.errorMsg.set('Rincian size belum lengkap: setiap baris size harus punya nama dan qty.');
+          return;
+        }
+        rows.push({ size: r.size.trim(), qty: Math.round(q) });
+      }
+      const total = rows.reduce((sum, r) => sum + r.qty, 0);
+      if (total !== qtyInt) {
+        this.errorMsg.set(
+          `Total rincian size (${this.formatNum(total)}) harus sama dengan Qty Kirim (${this.formatNum(qtyInt)}).`,
+        );
+        return;
+      }
+      rincian = rows;
     }
 
-    const shipment = data as ShipmentRow;
-    const { error: movErr } = await supabase.from('stock_movements').insert({
-      tanggal: this.fTanggal(),
-      jenis: 'fg',
-      material_id: null,
-      order_id: order.id,
-      gudang_asal: 'Gudang FG',
-      qty_masuk: 0,
-      qty_keluar: qtyInt,
-      sumber_transaksi: 'pengiriman',
-      ref_id: shipment.id,
-      catatan: this.fRefDokumen().trim() || null,
-    });
+    this.saving.set(true);
 
-    const totalShipped = (this.shippedTotal().get(order.id) ?? 0) + qtyInt;
-    if (totalShipped >= Number(order.qty_order)) {
-      await supabase.from('orders').update({ status: 'Selesai' }).eq('id', order.id);
-      this.orders.update((list) =>
-        list.map((o) => (o.id === order.id ? { ...o, status: 'Selesai' } : o)),
-      );
+    const payload = {
+      tanggal: this.fTanggal(),
+      order_id: order.id,
+      qty_kirim: qtyInt,
+      no_sj: this.fNoSj().trim() || this.nextSjNumber(),
+      tujuan: this.fTujuan().trim() || null,
+      alamat_tujuan: this.fAlamatTujuan().trim() || null,
+      penerima: this.fPenerima().trim() || null,
+      kendaraan: this.fKendaraan().trim() || null,
+      sopir: this.fSopir().trim() || null,
+      rincian,
+      ref_dokumen: this.fRefDokumen().trim() || null,
+      catatan: this.fCatatan().trim() || null,
+    };
+
+    const oldOrderId = editing?.order_id ?? null;
+
+    if (editing) {
+      const { error: delErr } = await supabase
+        .from('stock_movements')
+        .delete()
+        .eq('ref_id', editing.id);
+      if (delErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal mengganti mutasi stok lama: ' + delErr.message);
+        return;
+      }
+      const { error: movErr } = await supabase
+        .from('stock_movements')
+        .insert(this.buildMovement(editing.id, order.id, qtyInt));
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan mutasi stok baru: ' + movErr.message);
+        return;
+      }
+      const { error } = await supabase.from('shipments').update(payload).eq('id', editing.id);
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Mutasi stok sudah diganti, tapi gagal mengubah pengiriman: ' + error.message);
+        return;
+      }
+    } else {
+      const { data, error } = await supabase
+        .from('shipments')
+        .insert(payload)
+        .select('id')
+        .single();
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan pengiriman: ' + error.message);
+        return;
+      }
+      const shipmentId = (data as { id: string }).id;
+      const { error: movErr } = await supabase
+        .from('stock_movements')
+        .insert(this.buildMovement(shipmentId, order.id, qtyInt));
+      if (movErr) {
+        this.saving.set(false);
+        this.errorMsg.set('Pengiriman tersimpan, tapi mutasi stok gagal: ' + movErr.message);
+        return;
+      }
     }
 
     this.saving.set(false);
-    this.shipments.update((list) => [shipment, ...list]);
-    this.fgMovements.update((list) => [
-      ...list,
-      { order_id: order.id, qty_masuk: 0, qty_keluar: qtyInt },
-    ]);
-    if (movErr) {
-      this.errorMsg.set('Pengiriman tersimpan, tapi mutasi stok gagal: ' + movErr.message);
-      return;
-    }
     this.errorMsg.set('');
-
-    this.fQty.set('');
-    this.fRefDokumen.set('');
-    this.fCatatan.set('');
+    this.editingId.set(null);
+    this.resetForm();
+    await this.loadData();
+    await this.refreshOrderStatus(order.id);
+    if (oldOrderId && oldOrderId !== order.id) await this.refreshOrderStatus(oldOrderId);
 
     animate('.shipment-form-panel', {
       opacity: [1, 0],
@@ -289,7 +551,7 @@ export class FinishedGoods implements OnInit {
     });
     setTimeout(() => {
       this.showForm.set(false);
-      requestAnimationFrame(() => this.animateNewRow());
+      if (!editing) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }
 }

@@ -20,6 +20,8 @@ interface Order {
   buyer_id: string | null;
   style_id: string;
   qty_order: number;
+  harga_pcs: number | null;
+  mata_uang: string;
   rincian: string | null;
   target_selesai: string | null;
   status: string;
@@ -54,6 +56,8 @@ export class Orders implements OnInit {
   fBuyerBaru = signal('');
   fStyleId = signal('');
   fQty = signal('');
+  fHarga = signal('');
+  fMataUang = signal('IDR');
   fRincian = signal('');
   fTarget = signal('');
   fCatatan = signal('');
@@ -116,6 +120,8 @@ export class Orders implements OnInit {
     this.fBuyerBaru.set('');
     this.fStyleId.set(order.style_id);
     this.fQty.set(this.formatNum(Number(order.qty_order)));
+    this.fHarga.set(order.harga_pcs !== null ? this.formatNum(Number(order.harga_pcs)) : '');
+    this.fMataUang.set(order.mata_uang ?? 'IDR');
     this.fRincian.set(order.rincian ?? '');
     this.fTarget.set(order.target_selesai ?? '');
     this.fCatatan.set(order.catatan ?? '');
@@ -138,6 +144,8 @@ export class Orders implements OnInit {
     this.fBuyerBaru.set('');
     this.fStyleId.set('');
     this.fQty.set('');
+    this.fHarga.set('');
+    this.fMataUang.set('IDR');
     this.fRincian.set('');
     this.fTarget.set('');
     this.fCatatan.set('');
@@ -251,6 +259,19 @@ export class Orders implements OnInit {
     });
   }
 
+  formatMoney(n: number, currency: string): string {
+    const num = n.toLocaleString('id-ID', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return currency === 'USD' ? '$ ' + num : 'Rp ' + num;
+  }
+
+  nilaiOrder(o: Order): string {
+    if (o.harga_pcs === null || o.harga_pcs === undefined) return '-';
+    return this.formatMoney(Number(o.qty_order) * Number(o.harga_pcs), o.mata_uang ?? 'IDR');
+  }
+
   async addOrder() {
     const noOrder = this.fNoOrder().trim();
     const styleId = this.fStyleId();
@@ -291,6 +312,8 @@ export class Orders implements OnInit {
       buyer_id: buyerId,
       style_id: styleId,
       qty_order: Math.round(qty),
+      harga_pcs: this.parseNum(this.fHarga()),
+      mata_uang: this.fMataUang(),
       rincian: this.fRincian().trim() || null,
       target_selesai: this.fTarget() || null,
       catatan: this.fCatatan().trim() || null,

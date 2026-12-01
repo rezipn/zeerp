@@ -129,6 +129,13 @@ export class CommandPalette implements OnInit {
       keywords: 'sisa reject buang jual',
       roles: ['admin', 'gudang'],
     },
+    {
+  label: 'Invoice',
+  route: '/operasional/invoice',
+  group: 'Operasional',
+  keywords: 'invoice tagihan faktur billing',
+  roles: ['admin', 'gudang'],
+},
   ];
 
   filtered = computed(() => {

@@ -55,18 +55,22 @@
 
     @if (showForm()) {
       <section class="panel shipment-form-panel">
-        <h2>Pengiriman Baru</h2>
+        <h2>{{ editingId() ? 'Edit Pengiriman' : 'Pengiriman Baru' }}</h2>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
-            <input type="date" [value]="fTanggal()" (change)="fTanggal.set($any($event.target).value)" />
+            <input type="date" [value]="fTanggal()" (change)="onTanggalChange($any($event.target).value)" />
+          </label>
+          <label>
+            No Surat Jalan
+            <input type="text" placeholder="otomatis, bisa diubah" [value]="fNoSj()" (input)="fNoSj.set($any($event.target).value)" />
           </label>
           <label>
             Order
-            <select [value]="fOrderId()" (change)="fOrderId.set($any($event.target).value)">
-              <option value="">Pilih order…</option>
+            <select (change)="fOrderId.set($any($event.target).value)">
+              <option value="" [selected]="!fOrderId()">Pilih order…</option>
               @for (o of orders(); track o.id) {
-                <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
+                <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
           </label>
@@ -79,8 +83,24 @@
             <input type="text" placeholder="cth: nama buyer / gudang tujuan" [value]="fTujuan()" (input)="fTujuan.set($any($event.target).value)" />
           </label>
           <label>
+            Alamat Tujuan
+            <input type="text" placeholder="alamat pengiriman" [value]="fAlamatTujuan()" (input)="fAlamatTujuan.set($any($event.target).value)" />
+          </label>
+          <label>
+            Penerima (opsional)
+            <input type="text" placeholder="nama penerima" [value]="fPenerima()" (input)="fPenerima.set($any($event.target).value)" />
+          </label>
+          <label>
+            No Kendaraan (opsional)
+            <input type="text" placeholder="cth: B 1234 CD" [value]="fKendaraan()" (input)="fKendaraan.set($any($event.target).value)" />
+          </label>
+          <label>
+            Sopir (opsional)
+            <input type="text" placeholder="nama sopir" [value]="fSopir()" (input)="fSopir.set($any($event.target).value)" />
+          </label>
+          <label>
             Ref Dokumen
-            <input type="text" placeholder="No surat jalan / packing list" [value]="fRefDokumen()" (input)="fRefDokumen.set($any($event.target).value)" />
+            <input type="text" placeholder="No packing list / dokumen lain" [value]="fRefDokumen()" (input)="fRefDokumen.set($any($event.target).value)" />
           </label>
           <label>
             Catatan
@@ -89,9 +109,40 @@
           @if (fgAvailable() !== null) {
             <p class="hint">FG tersedia untuk order ini: {{ formatNum(fgAvailable()) }} pcs</p>
           }
+
+          <p class="subhead">Rincian Size</p>
+          <div class="size-rows">
+            @for (row of sizes(); track $index) {
+              <div class="size-row">
+                <input
+                  type="text"
+                  placeholder="Size, cth: S"
+                  [value]="row.size"
+                  (input)="updateSizeName($index, $any($event.target).value)"
+                />
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Qty"
+                  [value]="row.qty"
+                  (focus)="$any($event.target).select()"
+                  (input)="updateSizeQty($index, $event)"
+                />
+                <button type="button" class="btn-remove" (click)="removeSizeRow($index)" title="Hapus baris">✕</button>
+              </div>
+            }
+            <button type="button" class="btn-add-row" (click)="addSizeRow()">+ Tambah Size</button>
+            @if (hasSizes()) {
+              <p class="hint">Total rincian size: {{ formatNum(totalSize()) }} pcs</p>
+            }
+          </div>
+
           <button type="button" class="btn-primary" (click)="addShipment()" [disabled]="!fOrderId() || !fQty().trim() || saving()">
-            Simpan Pengiriman
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Pengiriman' }}
           </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
         </div>
       </section>
     }
@@ -105,20 +156,30 @@
             <thead>
               <tr>
                 <th>Tanggal</th>
+                <th>No SJ</th>
                 <th>Order</th>
                 <th>Qty Kirim</th>
                 <th>Tujuan</th>
                 <th>Ref Dokumen</th>
+                <th>Aksi</th>
               </tr>
             </thead>
             <tbody>
               @for (s of shipments(); track s.id) {
                 <tr>
                   <td>{{ formatDate(s.tanggal) }}</td>
+                  <td>{{ sjNumber(s) }}</td>
                   <td>{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }}</td>
                   <td>{{ formatNum(s.qty_kirim) }} pcs</td>
                   <td>{{ s.tujuan ?? '-' }}</td>
                   <td>{{ s.ref_dokumen ?? '-' }}</td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(s)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(s)">Hapus</button>
+                      <button type="button" class="btn-mini" (click)="printSj(s)">Cetak SJ</button>
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -127,4 +188,111 @@
       }
     </section>
   }
+  @if (shipmentToDelete(); as s) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Pengiriman?</h3>
+        <p>
+          Pengiriman {{ sjNumber(s) }} ({{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }},
+          {{ formatNum(s.qty_kirim) }} pcs ke {{ s.tujuan ?? '-' }}) akan dihapus.
+          Stok FG dikembalikan.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </div>
+
+@if (printShipment(); as s) {
+  <div class="sj-print">
+    <div class="sj-head">
+      <div class="sj-company">
+        @if (settings()?.logo) {
+          <img class="sj-logo" [src]="settings()!.logo" alt="" />
+        }
+        <div>
+          <strong>{{ settings()?.nama_perusahaan ?? 'PT Jumpwin Sports Indonesia' }}</strong>
+          @if (settings()?.alamat) {
+            <div>{{ settings()!.alamat }}</div>
+          }
+          @if (settings()?.telepon) {
+            <div>Telp: {{ settings()!.telepon }}</div>
+          }
+        </div>
+      </div>
+      <div class="sj-title">
+        <h2>SURAT JALAN</h2>
+        <div>No: {{ sjNumber(s) }}</div>
+        <div>Tanggal: {{ formatDateLong(s.tanggal) }}</div>
+      </div>
+    </div>
+
+    <div class="sj-to">
+      <div class="sj-box-head">Kepada Yth.</div>
+      <div class="sj-box-body">
+        <strong>{{ s.tujuan ?? s.orders?.buyers?.nama ?? '-' }}</strong>
+        @if (s.alamat_tujuan) {
+          <div>{{ s.alamat_tujuan }}</div>
+        }
+      </div>
+    </div>
+
+    <p class="sj-intro">Bersama ini kami kirimkan barang-barang sebagai berikut:</p>
+
+    <table class="sj-table">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Kode Style</th>
+          <th>Deskripsi</th>
+          <th>Size</th>
+          <th>Qty</th>
+          <th>Satuan</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of printRows(s); track $index) {
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>{{ s.orders?.styles?.kode ?? '-' }}</td>
+            <td>{{ s.orders?.styles?.nama ?? '-' }}</td>
+            <td>{{ r.size }}</td>
+            <td class="num">{{ formatNum(r.qty) }}</td>
+            <td>pcs</td>
+          </tr>
+        }
+        <tr class="sj-total-row">
+          <td colspan="4">TOTAL</td>
+          <td class="num">{{ formatNum(s.qty_kirim) }}</td>
+          <td>pcs</td>
+        </tr>
+      </tbody>
+    </table>
+
+    @if (s.catatan) {
+      <p class="sj-note">Catatan: {{ s.catatan }}</p>
+    }
+    @if (s.ref_dokumen) {
+      <p class="sj-note">Ref Dokumen: {{ s.ref_dokumen }}</p>
+    }
+    <p class="sj-note">No Kendaraan: {{ s.kendaraan ?? '________________' }} &nbsp;&nbsp; Sopir: {{ s.sopir ?? '________________' }}</p>
+
+    <div class="sj-signs">
+      <div class="sj-sign">
+        <p>Pengirim,</p>
+        <div class="sj-sign-space"></div>
+        <p>( ________________ )</p>
+      </div>
+      <div class="sj-sign">
+        <p>Penerima,</p>
+        <div class="sj-sign-space"></div>
+        <p>( {{ s.penerima ?? '________________' }} )</p>
+      </div>
+    </div>
+  </div>
+}

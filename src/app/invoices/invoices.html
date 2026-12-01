@@ -1,0 +1,330 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Invoice</h1>
+      <p>Tagihan ke buyer per pengiriman — nilai order dan sisa tagihan terpantau per order.</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="toggleForm()">
+      {{ showForm() ? 'Tutup' : '+ Invoice Baru' }}
+    </button>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    <section class="panel">
+      <h2>Ringkasan per Order</h2>
+      @if (summaryRows().length === 0) {
+        <p class="muted">Belum ada order dengan harga per pcs. Isi harga dulu di menu Order &amp; Style.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Buyer</th>
+                <th>Style</th>
+                <th>Nilai Order</th>
+                <th>Terkirim</th>
+                <th>Nilai Terkirim</th>
+                <th>Terinvoice</th>
+                <th>Sisa Tagihan</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of summaryRows(); track row.id) {
+                <tr>
+                  <td class="kode-cell">{{ row.no_order }}</td>
+                  <td>{{ row.buyers?.nama ?? '-' }}</td>
+                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                  <td>{{ formatMoney(row.nilaiOrder, row.mata_uang) }}</td>
+                  <td>{{ formatNum(row.terkirimPcs) }} pcs</td>
+                  <td>{{ formatMoney(row.nilaiTerkirim, row.mata_uang) }}</td>
+                  <td>{{ formatMoney(row.terinvoice, row.mata_uang) }}</td>
+                  <td><strong>{{ formatMoney(row.sisaTagihan, row.mata_uang) }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Terinvoice dihitung dari subtotal invoice (sebelum pajak). Sisa Tagihan = Nilai Terkirim − Terinvoice.</p>
+      }
+    </section>
+
+    @if (showForm()) {
+      <section class="panel invoice-form-panel">
+        <h2>{{ editingId() ? 'Edit Invoice' : 'Invoice Baru' }}</h2>
+        <div class="form-grid form-grid-2">
+          <label>
+            Tanggal
+            <input type="date" [value]="fTanggal()" (change)="onTanggalChange($any($event.target).value)" />
+          </label>
+          <label>
+            No Invoice
+            <input type="text" placeholder="otomatis, bisa diubah" [value]="fNoInvoice()" (input)="fNoInvoice.set($any($event.target).value)" />
+          </label>
+          <label>
+            Pengiriman (Surat Jalan)
+            <select (change)="fShipmentId.set($any($event.target).value)">
+              <option value="" [selected]="!fShipmentId()">Pilih pengiriman…</option>
+              @for (s of availableShipments(); track s.id) {
+                <option [value]="s.id" [selected]="s.id === fShipmentId()">{{ sjNumber(s) }} — {{ s.orders?.no_order }} ({{ formatNum(s.qty_kirim) }} pcs)</option>
+              }
+            </select>
+          </label>
+          <label>
+            Catatan
+            <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
+          </label>
+
+          @if (selectedShipment(); as s) {
+            <div class="preview-box">
+              <p class="preview-title">{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }} {{ s.orders?.styles?.nama }}</p>
+              <p class="preview-line">Qty kirim: <strong>{{ formatNum(s.qty_kirim) }} pcs</strong> × {{ formatMoney(s.orders?.harga_pcs ?? 0, s.orders?.mata_uang ?? 'IDR') }} = <strong>{{ formatMoney(subtotal(), s.orders?.mata_uang ?? 'IDR') }}</strong></p>
+              @if (s.orders?.harga_pcs === null || s.orders?.harga_pcs === undefined) {
+                <p class="preview-line warn">Order ini belum punya harga per pcs — isi dulu di Order &amp; Style.</p>
+              }
+            </div>
+          }
+
+          <p class="subhead">Pajak &amp; Potongan</p>
+          <div class="tax-rows">
+            <div class="tax-row">
+              <label class="tax-check">
+                <input type="checkbox" [checked]="fPpn()" (change)="fPpn.set($any($event.target).checked)" />
+                PPN
+              </label>
+              <input type="text" inputmode="decimal" [value]="fPpnPersen()" [disabled]="!fPpn()" (input)="fPpnPersen.set($any($event.target).value)" />
+              <span>%</span>
+              <span class="tax-nominal">{{ selectedShipment() ? formatMoney(ppnNominal(), selectedShipment()!.orders?.mata_uang ?? 'IDR') : '' }}</span>
+            </div>
+            <div class="tax-row">
+              <label class="tax-check">
+                <input type="checkbox" [checked]="fPph22()" (change)="fPph22.set($any($event.target).checked)" />
+                Potongan PPh 22
+              </label>
+              <input type="text" inputmode="decimal" [value]="fPph22Persen()" [disabled]="!fPph22()" (input)="fPph22Persen.set($any($event.target).value)" />
+              <span>%</span>
+              <span class="tax-nominal">{{ selectedShipment() ? formatMoney(pph22Nominal(), selectedShipment()!.orders?.mata_uang ?? 'IDR') : '' }}</span>
+            </div>
+            <div class="tax-row">
+              <label class="tax-check">
+                <input type="checkbox" [checked]="fPph23()" (change)="fPph23.set($any($event.target).checked)" />
+                Potongan PPh 23
+              </label>
+              <input type="text" inputmode="decimal" [value]="fPph23Persen()" [disabled]="!fPph23()" (input)="fPph23Persen.set($any($event.target).value)" />
+              <span>%</span>
+              <span class="tax-nominal">{{ selectedShipment() ? formatMoney(pph23Nominal(), selectedShipment()!.orders?.mata_uang ?? 'IDR') : '' }}</span>
+            </div>
+            <div class="tax-row">
+              <label class="tax-check">
+                <input type="checkbox" [checked]="fPph42()" (change)="fPph42.set($any($event.target).checked)" />
+                Potongan PPh 4 ayat 2
+              </label>
+              <input type="text" inputmode="decimal" [value]="fPph42Persen()" [disabled]="!fPph42()" (input)="fPph42Persen.set($any($event.target).value)" />
+              <span>%</span>
+              <span class="tax-nominal">{{ selectedShipment() ? formatMoney(pph42Nominal(), selectedShipment()!.orders?.mata_uang ?? 'IDR') : '' }}</span>
+            </div>
+          </div>
+
+          @if (selectedShipment(); as s) {
+            <p class="hint">Total Tagihan: <strong>{{ formatMoney(totalTagihan(), s.orders?.mata_uang ?? 'IDR') }}</strong> (Subtotal + PPN − PPh 22 − PPh 23 − PPh 4 ayat 2)</p>
+          }
+
+          <button type="button" class="btn-primary" (click)="saveInvoice()" [disabled]="!fShipmentId() || saving()">
+            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Invoice' }}
+          </button>
+          @if (editingId()) {
+            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="panel">
+      @if (invoices().length === 0) {
+        <p class="muted">Belum ada invoice. Buat invoice pertama lewat tombol "+ Invoice Baru".</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="batch-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>No Invoice</th>
+                <th>Order / SJ</th>
+                <th>Qty</th>
+                <th>Subtotal</th>
+                <th>Total Tagihan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inv of invoices(); track inv.id) {
+                <tr>
+                  <td>{{ formatDate(inv.tanggal) }}</td>
+                  <td>{{ inv.no_invoice }}</td>
+                  <td>{{ inv.orders?.no_order }} / {{ sjNumber(inv.shipments) }}</td>
+                  <td>{{ formatNum(inv.qty) }} pcs</td>
+                  <td>{{ formatMoney(inv.subtotal, inv.mata_uang) }}</td>
+                  <td><strong>{{ formatMoney(inv.total, inv.mata_uang) }}</strong></td>
+                  <td class="act">
+                    <div class="act-btns">
+                      <button type="button" class="btn-mini" (click)="startEdit(inv)">Edit</button>
+                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
+                      <button type="button" class="btn-mini" (click)="printInv(inv)">Cetak</button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  @if (invoiceToDelete(); as inv) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Invoice?</h3>
+        <p>
+          Invoice {{ inv.no_invoice }} ({{ inv.orders?.no_order }}, {{ formatMoney(inv.total, inv.mata_uang) }})
+          akan dihapus. Pengirimannya bisa diinvoice ulang.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="cancelDelete()">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="deleting()">
+            {{ deleting() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+@if (printInvoice(); as inv) {
+  <div class="inv-print">
+    <div class="inv-head">
+      <div class="inv-company">
+        @if (settings()?.logo) {
+          <img class="inv-logo" [src]="settings()!.logo" alt="" />
+        }
+        <div>
+          <strong>{{ settings()?.nama_perusahaan ?? 'PT Jumpwin Sports Indonesia' }}</strong>
+          @if (settings()?.alamat) {
+            <div>{{ settings()!.alamat }}</div>
+          }
+          @if (settings()?.telepon) {
+            <div>Telp: {{ settings()!.telepon }}</div>
+          }
+        </div>
+      </div>
+      <div class="inv-title">
+        <h2>INVOICE</h2>
+        <div>No: {{ inv.no_invoice }}</div>
+        <div>Tanggal: {{ formatDateLong(inv.tanggal) }}</div>
+      </div>
+    </div>
+
+    <div class="inv-to">
+      <div class="inv-box-head">Kepada Yth.</div>
+      <div class="inv-box-body">
+        <strong>{{ inv.orders?.buyers?.nama ?? '-' }}</strong>
+        <div>No Order: {{ inv.orders?.no_order ?? '-' }} &nbsp;|&nbsp; Surat Jalan: {{ sjNumber(inv.shipments) }}</div>
+      </div>
+    </div>
+
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Kode Style</th>
+          <th>Deskripsi</th>
+          <th>Size</th>
+          <th>Qty</th>
+          <th>Harga/Pcs</th>
+          <th>Jumlah</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of printRows(inv); track $index) {
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>{{ inv.orders?.styles?.kode ?? '-' }}</td>
+            <td>{{ inv.orders?.styles?.nama ?? '-' }}</td>
+            <td>{{ r.size }}</td>
+            <td class="num">{{ formatNum(r.qty) }}</td>
+            <td class="num">{{ formatMoneyPrint(inv.harga_pcs, inv.mata_uang) }}</td>
+            <td class="num">{{ formatMoneyPrint(r.qty * inv.harga_pcs, inv.mata_uang) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <table class="inv-summary">
+      <tbody>
+        <tr>
+          <td>Subtotal</td>
+          <td class="num">{{ formatMoneyPrint(inv.subtotal, inv.mata_uang) }}</td>
+        </tr>
+        @if (inv.ppn_persen > 0) {
+          <tr>
+            <td>PPN {{ formatNum(inv.ppn_persen) }}%</td>
+            <td class="num">{{ formatMoneyPrint(inv.ppn_nominal, inv.mata_uang) }}</td>
+          </tr>
+        }
+        @if (inv.pph22_persen > 0) {
+          <tr>
+            <td>Potongan PPh 22 {{ formatNum(inv.pph22_persen) }}%</td>
+            <td class="num">- {{ formatMoneyPrint(inv.pph22_nominal, inv.mata_uang) }}</td>
+          </tr>
+        }
+        @if (inv.pph23_persen > 0) {
+          <tr>
+            <td>Potongan PPh 23 {{ formatNum(inv.pph23_persen) }}%</td>
+            <td class="num">- {{ formatMoneyPrint(inv.pph23_nominal, inv.mata_uang) }}</td>
+          </tr>
+        }
+        @if (inv.pph42_persen > 0) {
+          <tr>
+            <td>Potongan PPh 4 ayat 2 {{ formatNum(inv.pph42_persen) }}%</td>
+            <td class="num">- {{ formatMoneyPrint(inv.pph42_nominal, inv.mata_uang) }}</td>
+          </tr>
+        }
+        <tr class="grand">
+          <td>TOTAL TAGIHAN</td>
+          <td class="num">{{ formatMoneyPrint(inv.total, inv.mata_uang) }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    @if (inv.catatan) {
+      <p class="inv-note">Catatan: {{ inv.catatan }}</p>
+    }
+
+    <div class="inv-signs">
+      <div class="inv-sign">
+        <p>{{ settings()?.ttd1_jabatan ?? 'Dibuat oleh' }},</p>
+        @if (settings()?.ttd1_gambar) {
+          <img class="inv-sign-img" [src]="settings()!.ttd1_gambar" alt="" />
+        } @else {
+          <div class="inv-sign-space"></div>
+        }
+        <p>( {{ settings()?.ttd1_nama ?? '________________' }} )</p>
+      </div>
+      <div class="inv-sign">
+        <p>{{ settings()?.ttd2_jabatan ?? 'Mengetahui' }},</p>
+        @if (settings()?.ttd2_gambar) {
+          <img class="inv-sign-img" [src]="settings()!.ttd2_gambar" alt="" />
+        } @else {
+          <div class="inv-sign-space"></div>
+        }
+        <p>( {{ settings()?.ttd2_nama ?? '________________' }} )</p>
+      </div>
+    </div>
+  </div>
+}
