@@ -86,7 +86,7 @@ export class Cutting implements OnInit {
         .from('orders')
         .select('id, no_order, style_id, status, styles(kode, nama)')
         .order('created_at', { ascending: false }),
-      supabase.from('materials').select('id, kode, nama, satuan').order('kode'),
+      supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
       supabase
         .from('stock_movements')
         .select('material_id, qty_masuk, qty_keluar')

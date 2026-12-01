@@ -24,6 +24,8 @@ interface GoodsInRow {
   satuan: string | null;
   no_lot: string | null;
   ref_dokumen: string | null;
+  gudang: string | null;
+  rak: string | null;
   catatan: string | null;
   created_at: string;
   suppliers: Supplier | null;
@@ -50,6 +52,8 @@ export class GoodsIn implements OnInit {
   fSupplierBaru = signal('');
   fMaterialId = signal('');
   fQty = signal('');
+  fGudang = signal('Fabric');
+  fRak = signal('');
   fNoLot = signal('');
   fRefDokumen = signal('');
   fCatatan = signal('');
@@ -65,7 +69,7 @@ export class GoodsIn implements OnInit {
         .select('*, suppliers(nama), materials(kode, nama, satuan)')
         .order('created_at', { ascending: false }),
       supabase.from('suppliers').select('id, nama').order('nama'),
-      supabase.from('materials').select('id, kode, nama, satuan').order('kode'),
+      supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
     ]);
 
     if (receiptsRes.error || suppliersRes.error || materialsRes.error) {
@@ -170,6 +174,7 @@ export class GoodsIn implements OnInit {
     const material = this.selectedMaterial();
     const qty = this.parseNum(this.fQty());
     if (!material || !qty || qty <= 0) return;
+    const rak = this.fRak().trim().toUpperCase() || null;
     this.saving.set(true);
 
     let supplierId = this.fSupplierId() || null;
@@ -199,6 +204,8 @@ export class GoodsIn implements OnInit {
         material_id: material.id,
         qty,
         satuan: material.satuan,
+        gudang: this.fGudang(),
+        rak,
         no_lot: this.fNoLot().trim() || null,
         ref_dokumen: this.fRefDokumen().trim() || null,
         catatan: this.fCatatan().trim() || null,
@@ -218,6 +225,8 @@ export class GoodsIn implements OnInit {
       jenis: 'bahan',
       material_id: material.id,
       gudang_tujuan: 'Gudang Bahan',
+      gudang: this.fGudang(),
+      rak,
       qty_masuk: qty,
       sumber_transaksi: 'barang_masuk',
       ref_id: receipt.id,
@@ -236,6 +245,7 @@ export class GoodsIn implements OnInit {
     this.fSupplierBaru.set('');
     this.fMaterialId.set('');
     this.fQty.set('');
+    this.fRak.set('');
     this.fNoLot.set('');
     this.fRefDokumen.set('');
     this.fCatatan.set('');

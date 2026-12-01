@@ -103,6 +103,8 @@ export class PurchaseOrders implements OnInit {
 
   // Form PO baru
   showForm = signal(false);
+  editingId = signal<string | null>(null);
+  editingNoPo = signal('');
   saving = signal(false);
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
   fSupplierId = signal('');
@@ -232,6 +234,87 @@ export class PurchaseOrders implements OnInit {
     }
   }
 
+  resetForm() {
+    this.editingId.set(null);
+    this.editingNoPo.set('');
+    this.fSupplierId.set('');
+    this.fSupplierBaru.set('');
+    this.fMataUang.set('IDR');
+    this.fPpn.set(true);
+    this.fPpnPersen.set('11');
+    this.fPph22.set(false);
+    this.fPph22Persen.set('2,5');
+    this.fPph23.set(false);
+    this.fPph23Persen.set('2');
+    this.fPph42.set(false);
+    this.fPph42Persen.set('10');
+    this.fBeaMasuk.set(false);
+    this.fBeaMasukPersen.set('0');
+    this.fCatatan.set('');
+    this.items.set([]);
+    this.showForm.set(false);
+  }
+
+  async loadPoIntoForm(po: PoRow, mode: 'edit' | 'copy') {
+    const { data, error } = await supabase
+      .from('po_items')
+      .select('*')
+      .eq('po_id', po.id)
+      .order('created_at');
+    if (error) {
+      this.errorMsg.set('Gagal memuat item PO: ' + error.message);
+      return;
+    }
+    this.errorMsg.set('');
+    this.editingId.set(mode === 'edit' ? po.id : null);
+    this.editingNoPo.set(mode === 'edit' ? po.no_po : '');
+    this.fTanggal.set(mode === 'edit' ? po.tanggal : new Date().toLocaleDateString('en-CA'));
+    this.fSupplierId.set(po.supplier_id ?? '');
+    this.fSupplierBaru.set('');
+    this.fMataUang.set(po.mata_uang);
+    this.fPpn.set(po.ppn);
+    this.fPpnPersen.set(po.ppn_persen > 0 ? this.formatNum(po.ppn_persen) : '11');
+    this.fPph22.set(po.pph22);
+    this.fPph22Persen.set(po.pph22_persen > 0 ? this.formatNum(po.pph22_persen) : '2,5');
+    this.fPph23.set(po.pph23);
+    this.fPph23Persen.set(po.pph23_persen > 0 ? this.formatNum(po.pph23_persen) : '2');
+    this.fPph42.set(po.pph42);
+    this.fPph42Persen.set(po.pph42_persen > 0 ? this.formatNum(po.pph42_persen) : '10');
+    this.fBeaMasuk.set(po.bea_masuk);
+    this.fBeaMasukPersen.set(po.bea_masuk_persen > 0 ? this.formatNum(po.bea_masuk_persen) : '0');
+    this.fCatatan.set(po.catatan ?? '');
+    const rows = (data ?? []) as PoItemRow[];
+    this.items.set(
+      rows.length
+        ? rows.map((r) => ({
+            materialId: r.material_id ?? '',
+            kode: r.kode ?? '',
+            nama: r.nama,
+            deskripsi: r.deskripsi ?? '',
+            qty: this.formatNum(r.qty),
+            satuan: r.satuan ?? '',
+            harga: this.formatNum(r.harga_satuan),
+            remarks: r.remarks ?? '',
+          }))
+        : [this.blankItem()]
+    );
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animatePanel('.po-form-panel'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  editPo(po: PoRow) {
+    this.loadPoIntoForm(po, 'edit');
+  }
+
+  copyPo(po: PoRow) {
+    this.loadPoIntoForm(po, 'copy');
+  }
+
+  cancelEdit() {
+    this.resetForm();
+  }
+
   toggleSettings() {
     const open = !this.showSettings();
     this.showSettings.set(open);
@@ -327,6 +410,72 @@ export class PurchaseOrders implements OnInit {
       );
     }
 
+    // Mode edit: update PO yang sama, nomor PO tidak berubah
+    const editId = this.editingId();
+    if (editId) {
+      const { data, error } = await supabase
+        .from('purchase_orders')
+        .update({
+          tanggal: this.fTanggal(),
+          supplier_id: supplierId,
+          mata_uang: this.fMataUang(),
+          ppn: this.fPpn(),
+          ppn_persen: this.fPpn() ? this.parseNum(this.fPpnPersen()) ?? 11 : 0,
+          subtotal: this.subtotal(),
+          pajak: this.pajak(),
+          total: this.total(),
+          catatan: this.fCatatan().trim() || null,
+          pph22: this.fPph22(),
+          pph22_persen: this.fPph22() ? this.parseNum(this.fPph22Persen()) ?? 2.5 : 0,
+          pph22_nominal: this.pph22Nominal(),
+          pph23: this.fPph23(),
+          pph23_persen: this.fPph23() ? this.parseNum(this.fPph23Persen()) ?? 2 : 0,
+          pph23_nominal: this.pph23Nominal(),
+          pph42: this.fPph42(),
+          pph42_persen: this.fPph42() ? this.parseNum(this.fPph42Persen()) ?? 10 : 0,
+          pph42_nominal: this.pph42Nominal(),
+          bea_masuk: this.fBeaMasuk(),
+          bea_masuk_persen: this.fBeaMasuk() ? this.parseNum(this.fBeaMasukPersen()) ?? 0 : 0,
+          bea_masuk_nominal: this.beaMasukNominal(),
+        })
+        .eq('id', editId)
+        .select('*, suppliers(nama, kontak, alamat)')
+        .single();
+      if (error) {
+        this.saving.set(false);
+        this.errorMsg.set('Gagal menyimpan perubahan PO: ' + error.message);
+        return;
+      }
+      const updated = data as PoRow;
+      const { error: delErr } = await supabase.from('po_items').delete().eq('po_id', editId);
+      if (delErr) {
+        this.saving.set(false);
+        this.errorMsg.set('PO terupdate, tapi item lama gagal dihapus: ' + delErr.message);
+        return;
+      }
+      const rows = validItems.map((it) => ({
+        po_id: editId,
+        material_id: it.materialId || null,
+        kode: it.kode.trim() || null,
+        nama: it.nama.trim(),
+        deskripsi: it.deskripsi.trim() || null,
+        qty: this.parseNum(it.qty) ?? 0,
+        satuan: it.satuan.trim() || null,
+        harga_satuan: this.parseNum(it.harga) ?? 0,
+        jumlah: this.itemJumlah(it),
+        remarks: it.remarks.trim() || null,
+      }));
+      const { error: itemErr } = await supabase.from('po_items').insert(rows);
+      this.saving.set(false);
+      this.pos.update((list) => list.map((p) => (p.id === editId ? updated : p)));
+      if (itemErr) {
+        this.errorMsg.set('PO terupdate, tapi item gagal disimpan: ' + itemErr.message);
+        return;
+      }
+      this.resetForm();
+      return;
+    }
+
     // Nomor PO otomatis: PO-YYYYMMDD-001
     const prefix = 'PO-' + this.fTanggal().replaceAll('-', '') + '-';
     const { count } = await supabase
@@ -405,22 +554,7 @@ export class PurchaseOrders implements OnInit {
       return;
     }
 
-    this.fSupplierId.set('');
-    this.fSupplierBaru.set('');
-    this.fMataUang.set('IDR');
-    this.fPpn.set(true);
-    this.fPpnPersen.set('11');
-    this.fPph22.set(false);
-    this.fPph22Persen.set('2,5');
-    this.fPph23.set(false);
-    this.fPph23Persen.set('2');
-    this.fPph42.set(false);
-    this.fPph42Persen.set('10');
-    this.fBeaMasuk.set(false);
-    this.fBeaMasukPersen.set('0');
-    this.fCatatan.set('');
-    this.items.set([]);
-    this.showForm.set(false);
+    this.resetForm();
   }
 
   async openPrint(po: PoRow) {
@@ -521,6 +655,11 @@ export class PurchaseOrders implements OnInit {
       maximumFractionDigits: 2,
     });
     return currency === 'USD' ? '$ ' + num : 'Rp ' + num;
+  }
+
+  formatMoneyPrint(n: number, currency: string): string {
+    if (currency === 'USD') return this.formatMoney(n, currency);
+    return 'Rp ' + Math.round(n).toLocaleString('id-ID');
   }
 
   parseNum(s: string): number | null {

@@ -15,6 +15,7 @@ import { FinishedGoods } from './finished-goods/finished-goods';
 import { Leftover } from './leftover/leftover';
 import { UserManagement } from './user-management/user-management';
 import { PurchaseOrders } from './purchase-orders/purchase-orders';
+import { Smv } from './smv/smv';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -30,6 +31,11 @@ export const routes: Routes = [
         component: StyleBom,
         canActivate: [roleGuard(['admin'])],
       },
+      {
+  path: 'master/smv',
+  component: Smv,
+  canActivate: [roleGuard(['admin', 'produksi'])],
+},
       {
         path: 'operasional/order',
         component: Orders,

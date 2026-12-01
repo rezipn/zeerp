@@ -88,7 +88,7 @@
 
     @if (showForm()) {
       <section class="panel po-form-panel">
-        <h2>Purchase Order Baru</h2>
+        <h2>{{ editingId() ? 'Edit Purchase Order ' + editingNoPo() : 'Purchase Order Baru' }}</h2>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -272,8 +272,11 @@
         </div>
 
         <button type="button" class="btn-primary btn-save" (click)="savePo()" [disabled]="saving() || items().length === 0">
-          Simpan PO
-        </button>
+  {{ editingId() ? 'Simpan Perubahan' : 'Simpan PO' }}
+</button>
+@if (editingId()) {
+  <button type="button" class="btn-ghost btn-save" (click)="cancelEdit()">Batal Edit</button>
+}
       </section>
     }
 
@@ -282,7 +285,7 @@
         <p class="muted">Belum ada Purchase Order. Buat PO pertama lewat tombol "+ PO Baru".</p>
       } @else {
         <div class="table-wrap">
-          <table>
+          <table class="po-list-table">
             <thead>
               <tr>
                 <th>No PO</th>
@@ -301,7 +304,11 @@
                   <td>{{ po.suppliers?.nama ?? '-' }}</td>
                   <td>{{ po.mata_uang }}</td>
                   <td class="num">{{ formatMoney(po.total, po.mata_uang) }}</td>
-                  <td><button type="button" class="btn-ghost" (click)="openPrint(po)">Cetak</button></td>
+                  <td>
+  <button type="button" class="btn-ghost" (click)="editPo(po)">Edit</button>
+  <button type="button" class="btn-ghost" (click)="copyPo(po)">Salin</button>
+  <button type="button" class="btn-ghost" (click)="openPrint(po)">Cetak</button>
+</td>
                 </tr>
               }
             </tbody>
@@ -352,63 +359,70 @@
     </div>
 
     <table class="po-table">
-      <thead>
-        <tr>
-          <th>ITEM CODE</th>
-          <th>ITEM NAME</th>
-          <th>DESCRIPTION</th>
-          <th>QUANTITY</th>
-          <th>UNIT</th>
-          <th>UNIT PRICE</th>
-          <th>AMOUNT</th>
-          <th>TOTAL AMOUNT</th>
-          <th>Remarks</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (it of printItems(); track it.id) {
-          <tr>
-            <td>{{ it.kode ?? '-' }}</td>
-            <td>{{ it.nama }}</td>
-            <td>{{ it.deskripsi ?? '-' }}</td>
-            <td class="num">{{ formatNum(it.qty) }}</td>
-            <td>{{ it.satuan ?? '-' }}</td>
-            <td class="num">{{ formatMoney(it.harga_satuan, printPo()!.mata_uang) }}</td>
-            <td class="num">{{ formatMoney(it.jumlah, printPo()!.mata_uang) }}</td>
-            <td class="num">{{ formatMoney(printPo()!.ppn ? it.jumlah * (1 + printPo()!.ppn_persen / 100) : it.jumlah, printPo()!.mata_uang) }}</td>
-            <td>{{ it.remarks ?? '-' }}</td>
-          </tr>
-        }
-        <tr class="po-total-row">
-          <td colspan="6">TOTAL</td>
-          <td class="num">{{ formatMoney(printPo()!.subtotal, printPo()!.mata_uang) }}</td>
-          <td class="num">{{ formatMoney(printPo()!.total, printPo()!.mata_uang) }}</td>
-          <td></td>
-        </tr>
-      </tbody>
-    </table>
+     <colgroup>
+  <col style="width: 14%" />
+  <col style="width: 14%" />
+  <col style="width: 12%" />
+  <col style="width: 8%" />
+  <col style="width: 7%" />
+  <col style="width: 15%" />
+  <col style="width: 18%" />
+  <col style="width: 12%" />
+</colgroup>
+  <thead>
+    <tr>
+      <th>ITEM CODE</th>
+      <th>ITEM NAME</th>
+      <th>DESCRIPTION</th>
+      <th>QUANTITY</th>
+      <th>UNIT</th>
+      <th>UNIT PRICE</th>
+      <th>AMOUNT</th>
+      <th>Remarks</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (it of printItems(); track it.id) {
+      <tr>
+        <td>{{ it.kode ?? '-' }}</td>
+        <td>{{ it.nama }}</td>
+        <td>{{ it.deskripsi ?? '-' }}</td>
+        <td class="num">{{ formatNum(it.qty) }}</td>
+        <td>{{ it.satuan ?? '-' }}</td>
+        <td class="num">{{ formatMoneyPrint(it.harga_satuan, printPo()!.mata_uang) }}</td>
+        <td class="num">{{ formatMoneyPrint(it.jumlah, printPo()!.mata_uang) }}</td>
+        <td>{{ it.remarks ?? '-' }}</td>
+      </tr>
+    }
+    <tr class="po-total-row">
+      <td colspan="6">TOTAL</td>
+      <td class="num">{{ formatMoneyPrint(printPo()!.subtotal, printPo()!.mata_uang) }}</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
 
-    <table class="po-summary">
-      <tbody>
-        <tr><td>SUBTOTAL</td><td class="num">{{ formatMoney(printPo()!.subtotal, printPo()!.mata_uang) }}</td></tr>
-        @if (printPo()!.ppn) {
-          <tr><td>TAX (PPN {{ printPo()!.ppn_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.pajak, printPo()!.mata_uang) }}</td></tr>
-        }
-        @if (printPo()!.pph22) {
-          <tr><td>PPH 22 IMPOR ({{ printPo()!.pph22_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.pph22_nominal, printPo()!.mata_uang) }}</td></tr>
-        }
-        @if (printPo()!.bea_masuk) {
-          <tr><td>BEA MASUK ({{ printPo()!.bea_masuk_persen }}%)</td><td class="num">{{ formatMoney(printPo()!.bea_masuk_nominal, printPo()!.mata_uang) }}</td></tr>
-        }
-        @if (printPo()!.pph23) {
-          <tr><td>POTONGAN PPH 23 ({{ printPo()!.pph23_persen }}%)</td><td class="num">− {{ formatMoney(printPo()!.pph23_nominal, printPo()!.mata_uang) }}</td></tr>
-        }
-        @if (printPo()!.pph42) {
-          <tr><td>POTONGAN PPH 4(2) ({{ printPo()!.pph42_persen }}%)</td><td class="num">− {{ formatMoney(printPo()!.pph42_nominal, printPo()!.mata_uang) }}</td></tr>
-        }
-        <tr class="grand"><td>TOTAL</td><td class="num">{{ formatMoney(printPo()!.total, printPo()!.mata_uang) }}</td></tr>
-      </tbody>
-    </table>
+<table class="po-summary">
+  <tbody>
+    <tr><td>SUBTOTAL</td><td class="num">{{ formatMoneyPrint(printPo()!.subtotal, printPo()!.mata_uang) }}</td></tr>
+    @if (printPo()!.ppn) {
+      <tr><td>TAX (PPN {{ printPo()!.ppn_persen }}%)</td><td class="num">{{ formatMoneyPrint(printPo()!.pajak, printPo()!.mata_uang) }}</td></tr>
+    }
+    @if (printPo()!.pph22) {
+      <tr><td>PPH 22 IMPOR ({{ printPo()!.pph22_persen }}%)</td><td class="num">{{ formatMoneyPrint(printPo()!.pph22_nominal, printPo()!.mata_uang) }}</td></tr>
+    }
+    @if (printPo()!.bea_masuk) {
+      <tr><td>BEA MASUK ({{ printPo()!.bea_masuk_persen }}%)</td><td class="num">{{ formatMoneyPrint(printPo()!.bea_masuk_nominal, printPo()!.mata_uang) }}</td></tr>
+    }
+    @if (printPo()!.pph23) {
+      <tr><td>POTONGAN PPH 23 ({{ printPo()!.pph23_persen }}%)</td><td class="num">− {{ formatMoneyPrint(printPo()!.pph23_nominal, printPo()!.mata_uang) }}</td></tr>
+    }
+    @if (printPo()!.pph42) {
+      <tr><td>POTONGAN PPH 4(2) ({{ printPo()!.pph42_persen }}%)</td><td class="num">− {{ formatMoneyPrint(printPo()!.pph42_nominal, printPo()!.mata_uang) }}</td></tr>
+    }
+    <tr class="grand"><td>TOTAL</td><td class="num">{{ formatMoneyPrint(printPo()!.total, printPo()!.mata_uang) }}</td></tr>
+  </tbody>
+</table>
 
     <div class="po-signs">
       <div class="po-sign">

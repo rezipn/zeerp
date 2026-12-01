@@ -61,6 +61,7 @@ export class StyleBom implements OnInit {
 
   showMaterialForm = signal(false);
   savingMaterial = signal(false);
+  editingMaterialId = signal<string | null>(null);
   fMatKode = signal('');
   fMatNama = signal('');
   fMatJenis = signal('Kain');
@@ -81,7 +82,7 @@ export class StyleBom implements OnInit {
 
   availableMaterials = computed(() => {
     const used = new Set(this.selectedBom().map((b) => b.material_id));
-    return this.materials().filter((m) => !used.has(m.id));
+    return this.materials().filter((m) => m.aktif && !used.has(m.id));
   });
 
   nextMaterialKode = computed(() => {
@@ -279,45 +280,127 @@ export class StyleBom implements OnInit {
     const open = !this.showMaterialForm();
     this.showMaterialForm.set(open);
     if (open) {
+      this.editingMaterialId.set(null);
+      this.resetMaterialForm();
       this.fMatKode.set(this.nextMaterialKode());
       requestAnimationFrame(() => this.animateFormIn('.material-form'));
+    } else {
+      this.editingMaterialId.set(null);
     }
   }
 
-  async addMaterial() {
+  resetMaterialForm() {
+    this.fMatNama.set('');
+    this.fMatJenis.set('Kain');
+    this.fMatWarna.set('');
+    this.fMatSatuan.set('meter');
+    this.fMatKlasifikasi.set('Bahan Baku');
+    this.fMatSupplier.set('');
+  }
+
+  startEditMaterial(m: Material) {
+    this.editingMaterialId.set(m.id);
+    this.fMatKode.set(m.kode);
+    this.fMatNama.set(m.nama);
+    this.fMatJenis.set(m.jenis ?? 'Kain');
+    this.fMatWarna.set(m.warna ?? '');
+    this.fMatSatuan.set(m.satuan);
+    this.fMatKlasifikasi.set(m.klasifikasi ?? 'Bahan Baku');
+    this.fMatSupplier.set(m.supplier ?? '');
+    this.showMaterialForm.set(true);
+    requestAnimationFrame(() => {
+      this.animateFormIn('.material-form');
+      document.querySelector('.material-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  cancelEditMaterial() {
+    this.editingMaterialId.set(null);
+    this.resetMaterialForm();
+    this.animateFormOut('.material-form', () => this.showMaterialForm.set(false));
+  }
+
+  async saveMaterial() {
     const kode = this.fMatKode().trim();
     const nama = this.fMatNama().trim();
     if (!kode || !nama) return;
+    const payload = {
+      kode,
+      nama,
+      jenis: this.fMatJenis() || null,
+      warna: this.fMatWarna().trim() || null,
+      satuan: this.fMatSatuan(),
+      klasifikasi: this.fMatKlasifikasi() || null,
+      supplier: this.fMatSupplier().trim() || null,
+    };
     this.savingMaterial.set(true);
+    const editingId = this.editingMaterialId();
+    if (editingId) {
+      const { data, error } = await supabase
+        .from('materials')
+        .update(payload)
+        .eq('id', editingId)
+        .select('*')
+        .single();
+      this.savingMaterial.set(false);
+      if (error) {
+        this.errorMsg.set('Gagal mengubah bahan: ' + error.message);
+        return;
+      }
+      this.errorMsg.set('');
+      const updated = data as Material;
+      this.materials.update((list) =>
+        list
+          .map((m) => (m.id === updated.id ? updated : m))
+          .sort((a, b) => a.kode.localeCompare(b.kode))
+      );
+      this.bomItems.update((list) =>
+        list.map((b) => (b.material_id === updated.id ? { ...b, materials: updated } : b))
+      );
+      this.editingMaterialId.set(null);
+    } else {
+      const { data, error } = await supabase
+        .from('materials')
+        .insert(payload)
+        .select('*')
+        .single();
+      this.savingMaterial.set(false);
+      if (error) {
+        this.errorMsg.set('Gagal menambah bahan: ' + error.message);
+        return;
+      }
+      this.errorMsg.set('');
+      const newMat = data as Material;
+      this.materials.update((list) =>
+        [...list, newMat].sort((a, b) => a.kode.localeCompare(b.kode))
+      );
+      this.newMaterialId.set(newMat.id);
+    }
+    this.resetMaterialForm();
+    this.fMatKode.set(this.nextMaterialKode());
+    this.animateFormOut('.material-form', () => this.showMaterialForm.set(false));
+  }
+
+  async toggleMaterialAktif(m: Material) {
     const { data, error } = await supabase
       .from('materials')
-      .insert({
-        kode,
-        nama,
-        jenis: this.fMatJenis() || null,
-        warna: this.fMatWarna().trim() || null,
-        satuan: this.fMatSatuan(),
-        klasifikasi: this.fMatKlasifikasi() || null,
-        supplier: this.fMatSupplier().trim() || null,
-      })
+      .update({ aktif: !m.aktif })
+      .eq('id', m.id)
       .select('*')
       .single();
-    this.savingMaterial.set(false);
     if (error) {
-      this.errorMsg.set('Gagal menambah bahan: ' + error.message);
+      this.errorMsg.set('Gagal mengubah status bahan: ' + error.message);
       return;
     }
     this.errorMsg.set('');
-    const newMat = data as Material;
-    this.materials.update((list) =>
-      [...list, newMat].sort((a, b) => a.kode.localeCompare(b.kode))
+    const updated = data as Material;
+    this.materials.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+    this.bomItems.update((list) =>
+      list.map((b) => (b.material_id === updated.id ? { ...b, materials: updated } : b))
     );
-    this.newMaterialId.set(newMat.id);
-    this.fMatNama.set('');
-    this.fMatWarna.set('');
-    this.fMatSupplier.set('');
-    this.fMatKode.set(this.nextMaterialKode());
-    this.animateFormOut('.material-form', () => this.showMaterialForm.set(false));
+    if (!updated.aktif && this.newMaterialId() === updated.id) {
+      this.newMaterialId.set('');
+    }
   }
 
   async addBomItem() {

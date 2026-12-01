@@ -1,0 +1,266 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>SMV</h1>
+      <p>Standard Minute Value — menit standar per style untuk perencanaan produksi &amp; costing.</p>
+    </div>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    <div class="grid">
+      <section class="panel styles-panel">
+        <h2>Daftar Style</h2>
+        @for (style of styles(); track style.id) {
+          <button
+            type="button"
+            class="style-card"
+            [class.selected]="style.id === selectedStyleId()"
+            (click)="selectStyle(style.id)"
+          >
+            <span class="kode">{{ style.kode }}</span>
+            <span class="nama">{{ style.nama }}</span>
+            <span class="meta">
+              Total SMV {{ formatNum(totalSmvByStyle().get(style.id) ?? 0) }} menit ·
+              {{ opCountByStyle().get(style.id) ?? 0 }} operasi
+            </span>
+          </button>
+        }
+        @if (styles().length === 0) {
+          <p class="muted">Belum ada style. Buat style dulu di menu Style &amp; BOM.</p>
+        }
+      </section>
+
+      <section class="panel smv-panel">
+        @if (selectedStyle(); as style) {
+          <h2>Operasi — {{ style.kode }} {{ style.nama }}</h2>
+          @if (selectedOps().length === 0) {
+            <p class="muted">Belum ada operasi untuk style ini. Tambahkan lewat form di bawah.</p>
+          } @else {
+            <div class="table-wrap">
+              <table class="smv-table">
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Nama Operasi</th>
+                    <th>Mesin</th>
+                    <th>Waktu Dasar (mnt)</th>
+                    <th>Allowance %</th>
+                    <th>SMV (mnt)</th>
+                    @if (canEdit()) {
+                      <th></th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (op of selectedOps(); track op.id) {
+                    <tr>
+                      <td>{{ op.urutan }}</td>
+                      <td>{{ op.nama_operasi }}</td>
+                      <td>{{ op.mesin ?? '-' }}</td>
+                      <td>
+                        <input
+                          type="text"
+                          inputmode="decimal"
+                          placeholder="0"
+                          [value]="formatNum(op.waktu_dasar_menit)"
+                          [disabled]="!canEdit()"
+                          (focus)="$any($event.target).select()"
+                          (input)="onNumInput($event)"
+                          (change)="onWaktuChange(op, $event)"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          inputmode="decimal"
+                          placeholder="15"
+                          [value]="formatNum(op.allowance_persen)"
+                          [disabled]="!canEdit()"
+                          (focus)="$any($event.target).select()"
+                          (input)="onNumInput($event)"
+                          (change)="onAllowanceChange(op, $event)"
+                        />
+                      </td>
+                      <td class="num">{{ formatNum(smvOf(op)) }}</td>
+                      @if (canEdit()) {
+                        <td class="act">
+                          <button
+                            type="button"
+                            class="btn-danger"
+                            (click)="removeOperation(op)"
+                            title="Hapus operasi"
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="total-row">
+              <span>Total SMV {{ style.kode }}</span>
+              <strong>{{ formatNum(totalSmv()) }} menit / pcs</strong>
+            </div>
+          }
+
+          @if (canEdit()) {
+            <div class="add-row">
+              <input
+                class="in-wide"
+                type="text"
+                placeholder="Nama operasi, cth: Jahit lengan"
+                [value]="fNama()"
+                (input)="fNama.set($any($event.target).value)"
+              />
+              <input
+                class="in-mesin"
+                type="text"
+                placeholder="Mesin, cth: Obras"
+                [value]="fMesin()"
+                (input)="fMesin.set($any($event.target).value)"
+              />
+              <input
+                class="in-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="Waktu dasar (mnt)"
+                [value]="fWaktu()"
+                (focus)="$any($event.target).select()"
+                (input)="onNumInput($event); fWaktu.set($any($event.target).value)"
+              />
+              <input
+                class="in-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="Allowance %"
+                [value]="fAllowance()"
+                (focus)="$any($event.target).select()"
+                (input)="onNumInput($event); fAllowance.set($any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="btn-primary"
+                (click)="addOperation()"
+                [disabled]="!fNama().trim() || saving()"
+              >
+                Tambah
+              </button>
+            </div>
+            <p class="hint">
+              SMV per operasi = waktu dasar × (1 + allowance/100). Ubah angka di tabel lalu
+              klik di luar kolom untuk menyimpan.
+            </p>
+          }
+        } @else {
+          <p class="muted">Pilih style di sebelah kiri untuk melihat daftar operasinya.</p>
+        }
+      </section>
+    </div>
+
+    <div class="grid grid-2">
+      <section class="panel">
+        <h2>Kalkulator Kapasitas</h2>
+        <div class="form-grid form-grid-2">
+          <label>
+            Target Qty (pcs)
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+              [value]="cTarget()"
+              (focus)="$any($event.target).select()"
+              (input)="onNumInput($event); cTarget.set($any($event.target).value)"
+            />
+          </label>
+          <label>
+            Jumlah Operator
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+              [value]="cOperator()"
+              (focus)="$any($event.target).select()"
+              (input)="onNumInput($event); cOperator.set($any($event.target).value)"
+            />
+          </label>
+        </div>
+        <div class="calc-results">
+          <div>
+            <span>Total SMV</span>
+            <strong>{{ formatNum(totalSmv()) }} menit</strong>
+          </div>
+          <div>
+            <span>Kapasitas / hari</span>
+            <strong>{{ formatPcs(kapasitasPerHari()) }} pcs</strong>
+          </div>
+          <div>
+            <span>Estimasi selesai</span>
+            <strong>{{ formatHari(hariSelesai()) }}</strong>
+          </div>
+          <div>
+            <span>Biaya jahit / pcs</span>
+            <strong>{{ formatMoney(biayaPerPcs()) }}</strong>
+          </div>
+        </div>
+        <p class="hint">
+          Berdasarkan {{ formatNum(settings().menit_kerja_per_hari) }} menit kerja/hari dan
+          efisiensi {{ formatNum(settings().efisiensi_persen) }}%.
+        </p>
+      </section>
+
+      @if (canEdit()) {
+        <section class="panel">
+          <h2>Pengaturan SMV</h2>
+          <div class="form-grid form-grid-2">
+            <label>
+              Menit Kerja / Hari
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="sMenit()"
+                (focus)="$any($event.target).select()"
+                (input)="onNumInput($event); sMenit.set($any($event.target).value)"
+              />
+            </label>
+            <label>
+              Efisiensi Target %
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="sEfisiensi()"
+                (focus)="$any($event.target).select()"
+                (input)="onNumInput($event); sEfisiensi.set($any($event.target).value)"
+              />
+            </label>
+            <label>
+              Biaya per Menit (Rp)
+              <input
+                type="text"
+                inputmode="decimal"
+                [value]="sBiaya()"
+                (focus)="$any($event.target).select()"
+                (input)="onNumInput($event); sBiaya.set($any($event.target).value)"
+              />
+            </label>
+            <button
+              type="button"
+              class="btn-primary"
+              (click)="saveSettings()"
+              [disabled]="savingSettings()"
+            >
+              Simpan Pengaturan
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

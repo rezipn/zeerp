@@ -30,30 +30,41 @@
         <span class="dot"></span> Dashboard
       </a>
 
+      @if (profile.canAccess(['admin', 'produksi'])) {
+  <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
+    Master Data
+    <span class="chev" [class.rot]="masterOpen()">›</span>
+  </button>
+  <div class="group" [class.open]="masterOpen()">
+    <div class="group-inner">
       @if (profile.canAccess(['admin'])) {
-        <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
-          Master Data
-          <span class="chev" [class.rot]="masterOpen()">›</span>
-        </button>
-        <div class="group" [class.open]="masterOpen()">
-          <div class="group-inner">
-            <a
-              class="nav-item"
-              routerLink="/master/style-bom"
-              routerLinkActive="active"
-              (click)="closeSidebar()"
-              ><span class="dot"></span> Style &amp; BOM</a
-            >
-            <a
-              class="nav-item"
-              routerLink="/admin/users"
-              routerLinkActive="active"
-              (click)="closeSidebar()"
-              ><span class="dot"></span> Kelola User</a
-            >
-          </div>
-        </div>
+        <a
+          class="nav-item"
+          routerLink="/master/style-bom"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+          ><span class="dot"></span> Style &amp; BOM</a
+        >
       }
+      <a
+        class="nav-item"
+        routerLink="/master/smv"
+        routerLinkActive="active"
+        (click)="closeSidebar()"
+        ><span class="dot"></span> SMV</a
+      >
+      @if (profile.canAccess(['admin'])) {
+        <a
+          class="nav-item"
+          routerLink="/admin/users"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+          ><span class="dot"></span> Kelola User</a
+        >
+      }
+    </div>
+  </div>
+}
 
       @if (profile.canAccess(['admin', 'gudang', 'produksi'])) {
         <button type="button" class="group-head" (click)="opsOpen.set(!opsOpen())">

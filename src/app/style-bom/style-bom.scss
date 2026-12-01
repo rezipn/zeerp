@@ -104,6 +104,26 @@
 
 .table-wrap {
   overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(96, 165, 250, 0.45) transparent;
+
+  &::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(96, 165, 250, 0.35);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba(96, 165, 250, 0.6);
+    }
+  }
 }
 
 table {
@@ -315,4 +335,52 @@ table {
   background-position: right 12px center;
   padding-right: 34px;
   cursor: pointer;
+}
+
+/* ===== Daftar Bahan: status & baris nonaktif ===== */
+.materials-panel {
+  margin-top: 18px;
+}
+
+tr.inactive {
+  opacity: 0.45;
+}
+
+.status-aktif {
+  color: #86efac;
+  font-weight: 600;
+}
+
+.status-nonaktif {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+td.act {
+  white-space: nowrap;
+
+  .btn-ghost {
+    margin-left: 6px;
+  }
+}
+
+.btn-mini {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f2f6fc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+td.act .btn-mini + .btn-mini {
+  margin-left: 8px;
 }

@@ -28,39 +28,39 @@
             <span class="meta">
               {{ style.kategori ?? '-' }} · {{ style.ukuran ?? '-' }} · Target {{ style.target_qty ?? '-' }} pcs
             </span>
-</button>
-}
-<button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
-{{ showStyleForm() ? 'Tutup' : '+ Style Baru' }}
-</button>
-@if (showStyleForm()) {
-<div class="form-grid">
-<label>
-  Kode
-  <input type="text" placeholder="cth: JMP-002" [value]="fStyleKode()" (input)="fStyleKode.set($any($event.target).value)" />
-</label>
-<label>
-  Nama Style
-  <input type="text" placeholder="cth: Crewneck Fleece" [value]="fStyleNama()" (input)="fStyleNama.set($any($event.target).value)" />
-</label>
-<label>
-  Kategori
-  <input type="text" placeholder="cth: Jaket" [value]="fStyleKategori()" (input)="fStyleKategori.set($any($event.target).value)" />
-</label>
-<label>
-  Ukuran
-  <input type="text" placeholder="cth: S,M,L,XL" [value]="fStyleUkuran()" (input)="fStyleUkuran.set($any($event.target).value)" />
-</label>
-<label>
-  Target Qty (pcs)
-  <input type="text" inputmode="decimal" placeholder="0" [value]="fStyleTarget()" (focus)="$any($event.target).select()" (input)="onKebutuhanInput($event); fStyleTarget.set($any($event.target).value)" />
-</label>
-<button type="button" class="btn-primary" (click)="addStyle()" [disabled]="!fStyleKode().trim() || !fStyleNama().trim() || savingStyle()">
-  Simpan Style
-</button>
-</div>
-}
-</section>
+          </button>
+        }
+        <button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
+          {{ showStyleForm() ? 'Tutup' : '+ Style Baru' }}
+        </button>
+        @if (showStyleForm()) {
+          <div class="form-grid">
+            <label>
+              Kode
+              <input type="text" placeholder="cth: JMP-002" [value]="fStyleKode()" (input)="fStyleKode.set($any($event.target).value)" />
+            </label>
+            <label>
+              Nama Style
+              <input type="text" placeholder="cth: Crewneck Fleece" [value]="fStyleNama()" (input)="fStyleNama.set($any($event.target).value)" />
+            </label>
+            <label>
+              Kategori
+              <input type="text" placeholder="cth: Jaket" [value]="fStyleKategori()" (input)="fStyleKategori.set($any($event.target).value)" />
+            </label>
+            <label>
+              Ukuran
+              <input type="text" placeholder="cth: S,M,L,XL" [value]="fStyleUkuran()" (input)="fStyleUkuran.set($any($event.target).value)" />
+            </label>
+            <label>
+              Target Qty (pcs)
+              <input type="text" inputmode="decimal" placeholder="0" [value]="fStyleTarget()" (focus)="$any($event.target).select()" (input)="onKebutuhanInput($event); fStyleTarget.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-primary" (click)="addStyle()" [disabled]="!fStyleKode().trim() || !fStyleNama().trim() || savingStyle()">
+              Simpan Style
+            </button>
+          </div>
+        }
+      </section>
 
       <section class="panel bom-panel">
         @if (selectedStyle(); as style) {
@@ -138,61 +138,118 @@
             </button>
           </div>
           <p class="hint">Isi kebutuhan per pcs lalu tekan Enter / klik di luar kolom untuk menyimpan.</p>
-<button type="button" class="btn-ghost" (click)="toggleMaterialForm()">
-  {{ showMaterialForm() ? 'Tutup' : '+ Bahan Baru' }}
-</button>
-@if (showMaterialForm()) {
-  <div class="form-grid form-grid-2">
-    <label>
-      Kode
-      <input type="text" [value]="fMatKode()" (input)="fMatKode.set($any($event.target).value)" />
-    </label>
-    <label>
-      Nama Bahan
-      <input type="text" placeholder="cth: Kain Jersey Dry Fit" [value]="fMatNama()" (input)="fMatNama.set($any($event.target).value)" />
-    </label>
-    <label>
-      Jenis
-      <select [value]="fMatJenis()" (change)="fMatJenis.set($any($event.target).value)">
-        <option value="Kain">Kain</option>
-        <option value="Aksesoris">Aksesoris</option>
-        <option value="Lainnya">Lainnya</option>
-      </select>
-    </label>
-    <label>
-      Warna
-      <input type="text" placeholder="cth: Navy" [value]="fMatWarna()" (input)="fMatWarna.set($any($event.target).value)" />
-    </label>
-    <label>
-      Satuan
-      <select [value]="fMatSatuan()" (change)="fMatSatuan.set($any($event.target).value)">
-        <option value="meter">meter</option>
-        <option value="pcs">pcs</option>
-        <option value="kg">kg</option>
-        <option value="yard">yard</option>
-        <option value="roll">roll</option>
-      </select>
-    </label>
-    <label>
-      Klasifikasi
-      <select [value]="fMatKlasifikasi()" (change)="fMatKlasifikasi.set($any($event.target).value)">
-        <option value="Bahan Baku">Bahan Baku</option>
-        <option value="Bahan Penolong">Bahan Penolong</option>
-        <option value="Bahan Setengah Jadi">Bahan Setengah Jadi</option>
-        <option value="Barang Jadi">Barang Jadi</option>
-      </select>
-    </label>
-    <label>
-      Supplier
-      <input type="text" placeholder="cth: PT Tekstil Jaya" [value]="fMatSupplier()" (input)="fMatSupplier.set($any($event.target).value)" />
-    </label>
-    <button type="button" class="btn-primary" (click)="addMaterial()" [disabled]="!fMatKode().trim() || !fMatNama().trim() || savingMaterial()">
-      Simpan Bahan
-    </button>
-  </div>
-}
-}
-</section>
+          <button type="button" class="btn-ghost" (click)="toggleMaterialForm()">
+            {{ showMaterialForm() ? 'Tutup' : '+ Bahan Baru' }}
+          </button>
+          @if (showMaterialForm()) {
+            <div class="form-grid form-grid-2 material-form">
+              <label>
+                Kode
+                <input type="text" [value]="fMatKode()" (input)="fMatKode.set($any($event.target).value)" />
+              </label>
+              <label>
+                Nama Bahan
+                <input type="text" placeholder="cth: Kain Jersey Dry Fit" [value]="fMatNama()" (input)="fMatNama.set($any($event.target).value)" />
+              </label>
+              <label>
+                Jenis
+                <select [value]="fMatJenis()" (change)="fMatJenis.set($any($event.target).value)">
+                  <option value="Kain">Kain</option>
+                  <option value="Aksesoris">Aksesoris</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </label>
+              <label>
+                Warna
+                <input type="text" placeholder="cth: Navy" [value]="fMatWarna()" (input)="fMatWarna.set($any($event.target).value)" />
+              </label>
+              <label>
+                Satuan
+                <select [value]="fMatSatuan()" (change)="fMatSatuan.set($any($event.target).value)">
+                  <option value="meter">meter</option>
+                  <option value="pcs">pcs</option>
+                  <option value="kg">kg</option>
+                  <option value="yard">yard</option>
+                  <option value="roll">roll</option>
+                </select>
+              </label>
+              <label>
+                Klasifikasi
+                <select [value]="fMatKlasifikasi()" (change)="fMatKlasifikasi.set($any($event.target).value)">
+                  <option value="Bahan Baku">Bahan Baku</option>
+                  <option value="Bahan Penolong">Bahan Penolong</option>
+                  <option value="Bahan Setengah Jadi">Bahan Setengah Jadi</option>
+                  <option value="Barang Jadi">Barang Jadi</option>
+                </select>
+              </label>
+              <label>
+                Supplier
+                <input type="text" placeholder="cth: PT Tekstil Jaya" [value]="fMatSupplier()" (input)="fMatSupplier.set($any($event.target).value)" />
+              </label>
+              <button type="button" class="btn-primary" (click)="saveMaterial()" [disabled]="!fMatKode().trim() || !fMatNama().trim() || savingMaterial()">
+                {{ editingMaterialId() ? 'Simpan Perubahan' : 'Simpan Bahan' }}
+              </button>
+              @if (editingMaterialId()) {
+                <button type="button" class="btn-ghost" (click)="cancelEditMaterial()">
+                  Batal Edit
+                </button>
+              }
+            </div>
+          }
+        }
+      </section>
     </div>
+
+    <section class="panel materials-panel">
+      <h2>Daftar Bahan</h2>
+      @if (materials().length === 0) {
+        <p class="muted">Belum ada bahan. Tambahkan lewat tombol "+ Bahan Baru" di panel BOM.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama Bahan</th>
+                <th>Jenis</th>
+                <th>Warna</th>
+                <th>Satuan</th>
+                <th>Klasifikasi</th>
+                <th>Supplier</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of materials(); track m.id) {
+                <tr [class.inactive]="!m.aktif">
+                  <td class="kode-cell">{{ m.kode }}</td>
+                  <td>{{ m.nama }}</td>
+                  <td>{{ m.jenis ?? '-' }}</td>
+                  <td>{{ m.warna ?? '-' }}</td>
+                  <td>{{ m.satuan }}</td>
+                  <td>{{ m.klasifikasi ?? '-' }}</td>
+                  <td>{{ m.supplier ?? '-' }}</td>
+                  <td>
+                    @if (m.aktif) {
+                      <span class="status-aktif">Aktif</span>
+                    } @else {
+                      <span class="status-nonaktif">Nonaktif</span>
+                    }
+                  </td>
+                  <td class="act">
+                    <button type="button" class="btn-mini" (click)="startEditMaterial(m)">Edit</button>
+                    <button type="button" class="btn-mini" (click)="toggleMaterialAktif(m)">
+                      {{ m.aktif ? 'Nonaktifkan' : 'Aktifkan' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Bahan nonaktif tidak muncul di pilihan BOM, Barang Masuk, dan Cutting — riwayat stoknya tetap tersimpan.</p>
+      }
+    </section>
   }
 </div>

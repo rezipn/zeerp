@@ -53,6 +53,13 @@ export class CommandPalette implements OnInit {
       roles: ['admin'],
     },
     {
+  label: 'SMV',
+  route: '/master/smv',
+  group: 'Master Data',
+  keywords: 'smv standard minute value menit kapasitas costing perencanaan',
+  roles: ['admin', 'produksi'],
+},
+    {
       label: 'Kelola User',
       route: '/admin/users',
       group: 'Master Data',
