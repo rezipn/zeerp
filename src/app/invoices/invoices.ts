@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
 import { animate } from 'animejs';
+import { ProfileService } from '../profile.service';
 
 interface OrderRef {
   id: string;
@@ -76,6 +77,7 @@ interface PoSettings {
   templateUrl: './invoices.html',
 })
 export class Invoices implements OnInit {
+  profile = inject(ProfileService);
   invoices = signal<InvoiceRow[]>([]);
   shipments = signal<ShipmentRef[]>([]);
   orders = signal<OrderRef[]>([]);

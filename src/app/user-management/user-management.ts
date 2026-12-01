@@ -24,12 +24,17 @@ export class UserManagement implements OnInit {
   myId = signal('');
   savingId = signal('');
 
-  roles: { value: Role; label: string }[] = [
-    { value: 'admin', label: 'Admin' },
-    { value: 'gudang', label: 'Gudang' },
-    { value: 'produksi', label: 'Produksi' },
-    { value: 'viewer', label: 'Viewer' },
-  ];
+roles: { value: Role; label: string }[] = [
+  { value: 'admin', label: 'Admin (IT)' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'merchandiser', label: 'Merchandiser / PPIC' },
+  { value: 'warehouse', label: 'Warehouse (Bahan)' },
+  { value: 'fg', label: 'Gudang FG' },
+  { value: 'cutting', label: 'Cutting' },
+  { value: 'produksi', label: 'Produksi' },
+  { value: 'qc', label: 'QC' },
+  { value: 'viewer', label: 'Viewer' },
+];
 
   async ngOnInit() {
     const { data: sessionData } = await supabase.auth.getSession();

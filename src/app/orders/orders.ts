@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
 import { animate } from 'animejs';
+import { ProfileService } from '../profile.service';
 
 interface Buyer {
   id: string;
@@ -38,6 +39,7 @@ interface Order {
   templateUrl: './orders.html',
 })
 export class Orders implements OnInit {
+  profile = inject(ProfileService);
   orders = signal<Order[]>([]);
   buyers = signal<Buyer[]>([]);
   styles = signal<StyleRef[]>([]);

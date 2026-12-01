@@ -354,3 +354,52 @@ table {
   width: 100%;
   height: 300px;
 }
+
+/* ===== Dashboard v2: periode, keuangan, lead time ===== */
+.periode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.periode-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(242, 246, 252, 0.65);
+}
+
+.periode-btn {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(242, 246, 252, 0.8);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  &.active {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    border-color: transparent;
+    color: #fff;
+  }
+}
+
+.kpi-value.pos {
+  color: #34d399;
+}
+
+.kpi-value.neg {
+  color: #f87171;
+}
+
+.chart-box-tall {
+  height: 420px;
+}

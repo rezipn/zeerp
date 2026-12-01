@@ -316,3 +316,13 @@ td.act .btn-mini + .btn-mini {
     cursor: default;
   }
 }
+
+/* ===== Pengecualian read-only: Merchandiser tetap bisa menulis di Order & Style ===== */
+.main.readonly-mode .orders-page {
+  .btn-primary,
+  .btn-danger,
+  .btn-add-row,
+  .btn-remove {
+    display: inline-flex !important;
+  }
+}

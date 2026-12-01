@@ -13,6 +13,135 @@
   @if (loading()) {
     <app-loader />
   } @else {
+    <div class="periode-row">
+      <span class="periode-label">Periode:</span>
+      <button type="button" class="periode-btn" [class.active]="periode() === '7h'" (click)="setPeriode('7h')">7 Hari</button>
+      <button type="button" class="periode-btn" [class.active]="periode() === '1b'" (click)="setPeriode('1b')">1 Bulan</button>
+      <button type="button" class="periode-btn" [class.active]="periode() === '1t'" (click)="setPeriode('1t')">1 Tahun</button>
+      <button type="button" class="periode-btn" [class.active]="periode() === '5t'" (click)="setPeriode('5t')">5 Tahun</button>
+    </div>
+
+    @if (canSeeFinance()) {
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <p class="kpi-label">Pendapatan ({{ periodeLabel() }})</p>
+          <p class="kpi-value pos">{{ formatMoney(pendapatanIdr(), 'IDR') }}</p>
+          <p class="kpi-sub">
+            dari {{ finInvoices().length }} invoice (sebelum pajak)
+            @if (pendapatanUsd() > 0) {
+              · USD {{ formatMoney(pendapatanUsd(), 'USD') }}
+            }
+          </p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Pengeluaran Pembelian ({{ periodeLabel() }})</p>
+          <p class="kpi-value neg">{{ formatMoney(pengeluaranIdr(), 'IDR') }}</p>
+          <p class="kpi-sub">
+            dari {{ finPos().length }} PO
+            @if (pengeluaranUsd() > 0) {
+              · USD {{ formatMoney(pengeluaranUsd(), 'USD') }}
+            }
+          </p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Laba/Rugi ({{ periodeLabel() }})</p>
+          <p class="kpi-value" [class.pos]="labaIdr() >= 0" [class.neg]="labaIdr() < 0">{{ formatMoney(labaIdr(), 'IDR') }}</p>
+          <p class="kpi-sub">
+            pendapatan − pembelian bahan
+            @if (labaUsd() !== 0) {
+              · USD {{ formatMoney(labaUsd(), 'USD') }}
+            }
+          </p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-label">Rata-rata Waktu Proses</p>
+          <p class="kpi-value">{{ rataLeadTime() !== null ? rataLeadTime() + ' hari' : '-' }}</p>
+          <p class="kpi-sub">order selesai dalam periode ini</p>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <section class="panel chart-panel chart-wide">
+          <h2>Keuangan — Pendapatan vs Pengeluaran ({{ periodeLabel() }})</h2>
+          <div id="chart-keuangan" class="chart-box"></div>
+        </section>
+      </div>
+    }
+
+    <div class="chart-grid">
+      <section class="panel chart-panel chart-wide">
+        <h2>Waktu Proses per Order ({{ periodeLabel() }})</h2>
+        @if (leadRows().length === 0) {
+          <p class="muted">Tidak ada order dalam periode ini.</p>
+        } @else {
+          <div id="chart-leadtime" class="chart-box chart-box-tall"></div>
+        }
+      </section>
+    </div>
+
+    @if (canSeeFinance()) {
+      <div class="chart-grid">
+        <section class="panel chart-panel">
+          <h2>Pembelian Terakhir ({{ periodeLabel() }})</h2>
+          @if (poTerakhir().length === 0) {
+            <p class="muted">Belum ada pembelian dalam periode ini.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>No PO</th>
+                    <th>Supplier</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of poTerakhir(); track p.id) {
+                    <tr>
+                      <td>{{ formatDate(p.tanggal) }}</td>
+                      <td class="kode-cell">{{ p.no_po }}</td>
+                      <td>{{ p.suppliers?.nama ?? '-' }}</td>
+                      <td>{{ formatMoney(p.total, p.mata_uang) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+        <section class="panel chart-panel">
+          <h2>Invoice Terakhir ({{ periodeLabel() }})</h2>
+          @if (invoiceTerakhir().length === 0) {
+            <p class="muted">Belum ada invoice dalam periode ini.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>No Invoice</th>
+                    <th>Order</th>
+                    <th>Total Tagihan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (inv of invoiceTerakhir(); track inv.id) {
+                    <tr>
+                      <td>{{ formatDate(inv.tanggal) }}</td>
+                      <td class="kode-cell">{{ inv.no_invoice }}</td>
+                      <td>{{ inv.orders?.no_order ?? '-' }}</td>
+                      <td>{{ formatMoney(inv.total, inv.mata_uang) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+
     <div class="kpi-grid">
       <div class="kpi-card">
         <p class="kpi-label">Order Aktif</p>

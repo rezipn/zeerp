@@ -30,59 +30,57 @@
         <span class="dot"></span> Dashboard
       </a>
 
-      @if (profile.canAccess(['admin', 'produksi'])) {
-  <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
-    Master Data
-    <span class="chev" [class.rot]="masterOpen()">›</span>
-  </button>
-  <div class="group" [class.open]="masterOpen()">
-    <div class="group-inner">
-      @if (profile.canAccess(['admin'])) {
-        <a
-          class="nav-item"
-          routerLink="/master/style-bom"
-          routerLinkActive="active"
-          (click)="closeSidebar()"
-          ><span class="dot"></span> Style &amp; BOM</a
-        >
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
+        <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
+          Master Data
+          <span class="chev" [class.rot]="masterOpen()">›</span>
+        </button>
+        <div class="group" [class.open]="masterOpen()">
+          <div class="group-inner">
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser'])) {
+              <a
+                class="nav-item"
+                routerLink="/master/style-bom"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Style &amp; BOM</a
+              >
+            }
+            <a
+              class="nav-item"
+              routerLink="/master/smv"
+              routerLinkActive="active"
+              (click)="closeSidebar()"
+              ><span class="dot"></span> SMV</a
+            >
+            @if (profile.canAccess(['admin'])) {
+              <a
+                class="nav-item"
+                routerLink="/admin/users"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Kelola User</a
+              >
+            }
+          </div>
+        </div>
       }
-      <a
-        class="nav-item"
-        routerLink="/master/smv"
-        routerLinkActive="active"
-        (click)="closeSidebar()"
-        ><span class="dot"></span> SMV</a
-      >
-      @if (profile.canAccess(['admin'])) {
-        <a
-          class="nav-item"
-          routerLink="/admin/users"
-          routerLinkActive="active"
-          (click)="closeSidebar()"
-          ><span class="dot"></span> Kelola User</a
-        >
-      }
-    </div>
-  </div>
-}
 
-      @if (profile.canAccess(['admin', 'gudang', 'produksi'])) {
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
         <button type="button" class="group-head" (click)="opsOpen.set(!opsOpen())">
           Operasional
           <span class="chev" [class.rot]="opsOpen()">›</span>
         </button>
         <div class="group" [class.open]="opsOpen()">
           <div class="group-inner">
-            @if (profile.canAccess(['admin', 'gudang', 'produksi'])) {
-              <a
-                class="nav-item"
-                routerLink="/operasional/order"
-                routerLinkActive="active"
-                (click)="closeSidebar()"
-                ><span class="dot"></span> Order &amp; Style</a
-              >
-            }
-            @if (profile.canAccess(['admin', 'gudang'])) {
+            <a
+              class="nav-item"
+              routerLink="/operasional/order"
+              routerLinkActive="active"
+              (click)="closeSidebar()"
+              ><span class="dot"></span> Order &amp; Style</a
+            >
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/pembelian"
@@ -105,7 +103,7 @@
                 ><span class="dot"></span> Gudang Bahan</a
               >
             }
-            @if (profile.canAccess(['admin', 'produksi'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'cutting'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/cutting"
@@ -113,6 +111,8 @@
                 (click)="closeSidebar()"
                 ><span class="dot"></span> Cutting</a
               >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/produksi"
@@ -120,6 +120,8 @@
                 (click)="closeSidebar()"
                 ><span class="dot"></span> Produksi</a
               >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'qc'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/finishing-qc"
@@ -128,7 +130,7 @@
                 ><span class="dot"></span> Finishing &amp; QC</a
               >
             }
-            @if (profile.canAccess(['admin', 'gudang'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'fg'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/gudang-fg"
@@ -136,6 +138,8 @@
                 (click)="closeSidebar()"
                 ><span class="dot"></span> Gudang FG</a
               >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'qc', 'fg'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/barang-sisa"
@@ -143,13 +147,15 @@
                 (click)="closeSidebar()"
                 ><span class="dot"></span> Barang Sisa</a
               >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'fg'])) {
               <a
-  class="nav-item"
-  routerLink="/operasional/invoice"
-  routerLinkActive="active"
-  (click)="closeSidebar()"
-  ><span class="dot"></span> Invoice</a
->
+                class="nav-item"
+                routerLink="/operasional/invoice"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Invoice</a
+              >
             }
           </div>
         </div>
@@ -159,7 +165,7 @@
     <div class="user-box">
       <div class="avatar">{{ userEmail().charAt(0).toUpperCase() }}</div>
       <div class="user-meta">
-        <span class="user-email">{{ userEmail() }}</span>
+        <span class="user-email" [title]="userEmail()">{{ userEmail() }}</span>
         <span class="user-role">{{ profile.role() ?? '…' }}</span>
         <button type="button" class="logout" (click)="onLogout()">Keluar</button>
       </div>
@@ -171,7 +177,7 @@
       <button type="button" class="burger" (click)="toggleSidebar()" aria-label="Menu">☰</button>
       <strong>zeerp</strong>
     </header>
-    <main class="main">
+    <main class="main" [class.readonly-mode]="profile.isReadOnly()">
       <router-outlet />
       <footer class="app-footer">© 2026 zeerp — All rights reserved by reziipn</footer>
     </main>

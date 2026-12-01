@@ -1,6 +1,7 @@
-import { Component, HostListener, OnInit, computed, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
+import { ProfileService } from '../profile.service';
 import { animate, stagger } from 'animejs';
 import * as echarts from 'echarts';
 
@@ -10,9 +11,36 @@ interface OrderRef {
   qty_order: number;
   status: string;
   target_selesai: string | null;
+  created_at: string;
   styles: { kode: string; nama: string } | null;
   buyers: { nama: string } | null;
 }
+
+interface PoRef {
+  id: string;
+  no_po: string;
+  tanggal: string;
+  total: number;
+  mata_uang: string;
+  suppliers: { nama: string } | null;
+}
+
+interface InvRef {
+  id: string;
+  no_invoice: string;
+  tanggal: string;
+  subtotal: number;
+  total: number;
+  mata_uang: string;
+  orders: { no_order: string } | null;
+}
+
+interface BatchRef {
+  order_id: string;
+  tanggal: string;
+}
+
+type Periode = '7h' | '1b' | '1t' | '5t';
 
 interface Movement {
   id: string;
@@ -35,10 +63,177 @@ interface Movement {
   templateUrl: './dashboard.html',
 })
 export class Dashboard implements OnInit {
+  profile = inject(ProfileService);
+
   orders = signal<OrderRef[]>([]);
   movements = signal<Movement[]>([]);
+  purchaseOrders = signal<PoRef[]>([]);
+  invoices = signal<InvRef[]>([]);
+  cuttingBatches = signal<BatchRef[]>([]);
+  productionBatches = signal<BatchRef[]>([]);
+  qcBatches = signal<BatchRef[]>([]);
+  shipments = signal<BatchRef[]>([]);
   loading = signal(true);
   errorMsg = signal('');
+
+  periode = signal<Periode>('1b');
+
+canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
+
+  periodeStart = computed(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    switch (this.periode()) {
+      case '7h':
+        d.setDate(d.getDate() - 6);
+        break;
+      case '1b':
+        d.setDate(d.getDate() - 29);
+        break;
+      case '1t':
+        d.setFullYear(d.getFullYear() - 1);
+        d.setDate(d.getDate() + 1);
+        break;
+      case '5t':
+        d.setFullYear(d.getFullYear() - 5);
+        d.setDate(d.getDate() + 1);
+        break;
+    }
+    return d;
+  });
+
+  periodeLabel = computed(() => {
+    const map: Record<Periode, string> = {
+      '7h': '7 hari terakhir',
+      '1b': '1 bulan terakhir',
+      '1t': '1 tahun terakhir',
+      '5t': '5 tahun terakhir',
+    };
+    return map[this.periode()];
+  });
+
+  private inPeriode(tanggal: string): boolean {
+    return new Date(tanggal + 'T00:00:00') >= this.periodeStart();
+  }
+
+  finInvoices = computed(() => this.invoices().filter((i) => this.inPeriode(i.tanggal)));
+  finPos = computed(() => this.purchaseOrders().filter((p) => this.inPeriode(p.tanggal)));
+
+  pendapatanIdr = computed(() =>
+    this.finInvoices()
+      .filter((i) => i.mata_uang === 'IDR')
+      .reduce((s, i) => s + Number(i.subtotal), 0),
+  );
+  pendapatanUsd = computed(() =>
+    this.finInvoices()
+      .filter((i) => i.mata_uang === 'USD')
+      .reduce((s, i) => s + Number(i.subtotal), 0),
+  );
+  pengeluaranIdr = computed(() =>
+    this.finPos()
+      .filter((p) => p.mata_uang === 'IDR')
+      .reduce((s, p) => s + Number(p.total), 0),
+  );
+  pengeluaranUsd = computed(() =>
+    this.finPos()
+      .filter((p) => p.mata_uang === 'USD')
+      .reduce((s, p) => s + Number(p.total), 0),
+  );
+  labaIdr = computed(() => this.pendapatanIdr() - this.pengeluaranIdr());
+  labaUsd = computed(() => this.pendapatanUsd() - this.pengeluaranUsd());
+
+  keuanganChart = computed(() => {
+    const labels: string[] = [];
+    const keys: string[] = [];
+    const now = new Date();
+    if (this.periode() === '7h' || this.periode() === '1b') {
+      const days = this.periode() === '7h' ? 7 : 30;
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        keys.push(d.toLocaleDateString('en-CA'));
+        labels.push(
+          this.periode() === '7h'
+            ? d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric' })
+            : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'numeric' }),
+        );
+      }
+    } else {
+      const months = this.periode() === '1t' ? 12 : 60;
+      for (let i = months - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+        labels.push(
+          d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }),
+        );
+      }
+    }
+    const keyOf = (tanggal: string) =>
+      this.periode() === '7h' || this.periode() === '1b' ? tanggal : tanggal.slice(0, 7);
+    const pendapatan = keys.map((k) =>
+      this.finInvoices()
+        .filter((i) => i.mata_uang === 'IDR' && keyOf(i.tanggal) === k)
+        .reduce((s, i) => s + Number(i.subtotal), 0),
+    );
+    const pengeluaran = keys.map((k) =>
+      this.finPos()
+        .filter((p) => p.mata_uang === 'IDR' && keyOf(p.tanggal) === k)
+        .reduce((s, p) => s + Number(p.total), 0),
+    );
+    const laba = pendapatan.map((v, idx) => v - pengeluaran[idx]);
+    return { labels, pendapatan, pengeluaran, laba };
+  });
+
+  poTerakhir = computed(() => this.finPos().slice(0, 6));
+  invoiceTerakhir = computed(() => this.finInvoices().slice(0, 6));
+
+  private firstTanggal(batches: BatchRef[], orderId: string): string | null {
+    const list = batches.filter((b) => b.order_id === orderId).map((b) => b.tanggal).sort();
+    return list[0] ?? null;
+  }
+
+  private lastTanggal(batches: BatchRef[], orderId: string): string | null {
+    const list = batches.filter((b) => b.order_id === orderId).map((b) => b.tanggal).sort();
+    return list[list.length - 1] ?? null;
+  }
+
+  private daysBetween(a: string, b: string): number {
+    const ms = new Date(b + 'T00:00:00').getTime() - new Date(a + 'T00:00:00').getTime();
+    return Math.max(0, Math.round(ms / 86400000));
+  }
+
+  leadRows = computed(() => {
+    const today = new Date().toLocaleDateString('en-CA');
+    return this.orders()
+      .filter((o) => new Date(o.created_at) >= this.periodeStart())
+      .slice(0, 12)
+      .map((o) => {
+        const t0 = o.created_at.slice(0, 10);
+        const t1 = this.firstTanggal(this.cuttingBatches(), o.id);
+        const t2 = this.firstTanggal(this.productionBatches(), o.id);
+        const t3 = this.firstTanggal(this.qcBatches(), o.id);
+        const t4 = this.lastTanggal(this.shipments(), o.id) ?? today;
+        const segOrder = this.daysBetween(t0, t1 ?? today);
+        const segCutting = t1 ? this.daysBetween(t1, t2 ?? today) : 0;
+        const segProduksi = t2 ? this.daysBetween(t2, t3 ?? today) : 0;
+        const segFinishing = t3 ? this.daysBetween(t3, t4) : 0;
+        return {
+          no_order: o.no_order,
+          status: o.status,
+          segOrder,
+          segCutting,
+          segProduksi,
+          segFinishing,
+          total: segOrder + segCutting + segProduksi + segFinishing,
+        };
+      });
+  });
+
+  rataLeadTime = computed(() => {
+    const selesai = this.leadRows().filter((r) => r.status === 'Selesai');
+    if (selesai.length === 0) return null;
+    return Math.round(selesai.reduce((s, r) => s + r.total, 0) / selesai.length);
+  });
 
   private charts: echarts.ECharts[] = [];
 
@@ -148,16 +343,28 @@ export class Dashboard implements OnInit {
   });
 
   async ngOnInit() {
-    const [ordersRes, movRes] = await Promise.all([
+    const [ordersRes, movRes, poRes, invRes, cutRes, prodRes, qcRes, shipRes] = await Promise.all([
       supabase
         .from('orders')
-        .select('id, no_order, qty_order, status, target_selesai, styles(kode, nama), buyers(nama)')
+        .select('id, no_order, qty_order, status, target_selesai, created_at, styles(kode, nama), buyers(nama)')
         .order('created_at', { ascending: false }),
       supabase
         .from('stock_movements')
         .select('*, materials(kode, nama, satuan), orders(no_order)')
         .order('created_at', { ascending: false })
         .limit(500),
+      supabase
+        .from('purchase_orders')
+        .select('id, no_po, tanggal, total, mata_uang, suppliers(nama)')
+        .order('tanggal', { ascending: false }),
+      supabase
+        .from('invoices')
+        .select('id, no_invoice, tanggal, subtotal, total, mata_uang, orders(no_order)')
+        .order('tanggal', { ascending: false }),
+      supabase.from('cutting_batches').select('order_id, tanggal'),
+      supabase.from('production_batches').select('order_id, tanggal'),
+      supabase.from('qc_batches').select('order_id, tanggal'),
+      supabase.from('shipments').select('order_id, tanggal'),
     ]);
 
     if (ordersRes.error || movRes.error) {
@@ -170,11 +377,22 @@ export class Dashboard implements OnInit {
 
     this.orders.set((ordersRes.data ?? []) as unknown as OrderRef[]);
     this.movements.set((movRes.data ?? []) as Movement[]);
+    if (!poRes.error) this.purchaseOrders.set((poRes.data ?? []) as unknown as PoRef[]);
+    if (!invRes.error) this.invoices.set((invRes.data ?? []) as unknown as InvRef[]);
+    if (!cutRes.error) this.cuttingBatches.set((cutRes.data ?? []) as BatchRef[]);
+    if (!prodRes.error) this.productionBatches.set((prodRes.data ?? []) as BatchRef[]);
+    if (!qcRes.error) this.qcBatches.set((qcRes.data ?? []) as BatchRef[]);
+    if (!shipRes.error) this.shipments.set((shipRes.data ?? []) as BatchRef[]);
     this.loading.set(false);
     requestAnimationFrame(() => {
       this.animateIn();
       this.initCharts();
     });
+  }
+
+  setPeriode(p: Periode) {
+    this.periode.set(p);
+    requestAnimationFrame(() => this.initCharts());
   }
 
   @HostListener('window:resize')
@@ -311,6 +529,136 @@ export class Dashboard implements OnInit {
       });
       this.charts.push(chart);
     }
+
+    const keuanganEl = document.getElementById('chart-keuangan');
+    if (keuanganEl) {
+      const data = this.keuanganChart();
+      const chart = echarts.init(keuanganEl);
+      chart.setOption({
+        animationDuration: 1200,
+        animationEasing: 'cubicOut',
+        tooltip: {
+          trigger: 'axis',
+          formatter: (params: any) => {
+            const lines = params.map(
+              (p: any) => `${p.marker} ${p.seriesName}: ${this.formatMoney(p.value, 'IDR')}`,
+            );
+            return `${params[0].name}<br/>${lines.join('<br/>')}`;
+          },
+        },
+        legend: { top: 0, textStyle: { color: textColor } },
+        grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+        xAxis: {
+          type: 'category',
+          data: data.labels,
+          axisLabel: { color: textColor, hideOverlap: true },
+          axisLine: { lineStyle: { color: axisColor } },
+        },
+        yAxis: {
+          type: 'value',
+          axisLabel: { color: textColor, formatter: (v: number) => this.formatMoneyShort(v) },
+          splitLine: { lineStyle: { color: axisColor } },
+        },
+        series: [
+          {
+            name: 'Pendapatan',
+            type: 'bar',
+            data: data.pendapatan,
+            itemStyle: { borderRadius: [5, 5, 0, 0], color: '#34d399' },
+          },
+          {
+            name: 'Pengeluaran Pembelian',
+            type: 'bar',
+            data: data.pengeluaran,
+            itemStyle: { borderRadius: [5, 5, 0, 0], color: '#f87171' },
+          },
+          {
+            name: 'Laba/Rugi',
+            type: 'line',
+            smooth: true,
+            symbolSize: 7,
+            data: data.laba,
+            lineStyle: { width: 3, color: '#60a5fa' },
+            itemStyle: { color: '#60a5fa' },
+          },
+        ],
+      });
+      this.charts.push(chart);
+    }
+
+    const leadEl = document.getElementById('chart-leadtime');
+    if (leadEl) {
+      const rows = this.leadRows();
+      const chart = echarts.init(leadEl);
+      chart.setOption({
+        animationDuration: 1200,
+        animationEasing: 'cubicOut',
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: (params: any) => {
+            const lines = params
+              .filter((p: any) => p.value > 0)
+              .map((p: any) => `${p.marker} ${p.seriesName}: ${p.value} hari`);
+            const total = params.reduce((s: number, p: any) => s + Number(p.value), 0);
+            return `${params[0].name}<br/>${lines.join('<br/>')}<br/><strong>Total: ${total} hari</strong>`;
+          },
+        },
+        legend: { top: 0, textStyle: { color: textColor } },
+        grid: { left: 8, right: 24, top: 36, bottom: 8, containLabel: true },
+        xAxis: {
+          type: 'value',
+          name: 'hari',
+          nameTextStyle: { color: textColor },
+          axisLabel: { color: textColor },
+          splitLine: { lineStyle: { color: axisColor } },
+        },
+        yAxis: {
+          type: 'category',
+          inverse: true,
+          data: rows.map((r) => r.no_order),
+          axisLabel: { color: textColor },
+          axisLine: { lineStyle: { color: axisColor } },
+        },
+        series: [
+          {
+            name: 'Order → Cutting',
+            type: 'bar',
+            stack: 'lead',
+            data: rows.map((r) => r.segOrder),
+            itemStyle: { color: '#94a3b8' },
+          },
+          {
+            name: 'Cutting → Produksi',
+            type: 'bar',
+            stack: 'lead',
+            data: rows.map((r) => r.segCutting),
+            itemStyle: { color: '#60a5fa' },
+          },
+          {
+            name: 'Produksi → Finishing',
+            type: 'bar',
+            stack: 'lead',
+            data: rows.map((r) => r.segProduksi),
+            itemStyle: { color: '#fbbf24' },
+          },
+          {
+            name: 'Finishing → Terkirim',
+            type: 'bar',
+            stack: 'lead',
+            data: rows.map((r) => r.segFinishing),
+            itemStyle: { color: '#a78bfa', borderRadius: [0, 5, 5, 0] },
+            label: {
+              show: true,
+              position: 'right',
+              color: textColor,
+              formatter: (p: any) => `${rows[p.dataIndex].total} hari`,
+            },
+          },
+        ],
+      });
+      this.charts.push(chart);
+    }
   }
 
   animateIn() {
@@ -327,6 +675,22 @@ export class Dashboard implements OnInit {
       duration: 800,
       ease: 'outQuad',
     });
+  }
+
+  formatMoney(n: number, currency: string): string {
+    const num = Number(n).toLocaleString('id-ID', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return currency === 'USD' ? '$ ' + num : 'Rp ' + num;
+  }
+
+  formatMoneyShort(n: number): string {
+    const abs = Math.abs(n);
+    if (abs >= 1e9) return (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' M';
+    if (abs >= 1e6) return (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
+    if (abs >= 1e3) return (n / 1e3).toLocaleString('id-ID', { maximumFractionDigits: 0 }) + ' rb';
+    return String(n);
   }
 
   formatNum(n: number | null): string {

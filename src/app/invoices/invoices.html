@@ -1,12 +1,14 @@
-<div class="page">
+<div class="page invoices-page">
   <header class="page-head">
     <div>
       <h1>Invoice</h1>
       <p>Tagihan ke buyer per pengiriman — nilai order dan sisa tagihan terpantau per order.</p>
     </div>
-    <button type="button" class="btn-primary" (click)="toggleForm()">
-      {{ showForm() ? 'Tutup' : '+ Invoice Baru' }}
-    </button>
+    @if (profile.canAccess(['admin', 'fg', 'merchandiser'])) {
+      <button type="button" class="btn-primary" (click)="toggleForm()">
+        {{ showForm() ? 'Tutup' : '+ Invoice Baru' }}
+      </button>
+    }
   </header>
 
   @if (errorMsg()) {
@@ -55,7 +57,7 @@
       }
     </section>
 
-    @if (showForm()) {
+    @if (showForm() && profile.canAccess(['admin', 'fg', 'merchandiser'])) {
       <section class="panel invoice-form-panel">
         <h2>{{ editingId() ? 'Edit Invoice' : 'Invoice Baru' }}</h2>
         <div class="form-grid form-grid-2">
@@ -173,9 +175,11 @@
                   <td><strong>{{ formatMoney(inv.total, inv.mata_uang) }}</strong></td>
                   <td class="act">
                     <div class="act-btns">
-                      <button type="button" class="btn-mini" (click)="startEdit(inv)">Edit</button>
-                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
-                      <button type="button" class="btn-mini" (click)="printInv(inv)">Cetak</button>
+                      @if (profile.canAccess(['admin', 'fg', 'merchandiser'])) {
+                        <button type="button" class="btn-mini" (click)="startEdit(inv)">Edit</button>
+                        <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
+                      }
+                      <button type="button" class="btn-mini btn-print" (click)="printInv(inv)">Cetak</button>
                     </div>
                   </td>
                 </tr>

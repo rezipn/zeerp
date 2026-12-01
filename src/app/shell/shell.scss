@@ -334,3 +334,49 @@ a.nav-item:hover {
   align-items: flex-start;
   gap: 1px;
 }
+
+/* ===== Mode read-only (manager & viewer): sembunyikan tombol tulis ===== */
+.main.readonly-mode {
+  .btn-primary,
+  .btn-danger,
+  .btn-add-row,
+  .btn-remove {
+    display: none !important;
+  }
+}
+
+.user-box .user-meta {
+  flex: 1;
+  min-width: 0;
+}
+.user-box .user-email {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== Mode read-only (manager, merchandiser, viewer): sembunyikan tombol tulis.
+   Tombol cetak (.btn-print) tetap tampil. ===== */
+.main.readonly-mode {
+  .btn-primary,
+  .btn-danger,
+  .btn-add-row,
+  .btn-remove,
+  .btn-mini:not(.btn-print) {
+    display: none !important;
+  }
+}
+
+/* ===== Pengecualian: Merchandiser tetap bisa menulis di Order & Style dan Invoice ===== */
+.main.readonly-mode .orders-page,
+.main.readonly-mode .invoices-page {
+  .btn-primary,
+  .btn-danger,
+  .btn-add-row,
+  .btn-remove,
+  .btn-mini {
+    display: inline-flex !important;
+  }
+}
