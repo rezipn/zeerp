@@ -631,3 +631,63 @@ table {
   font-size: 12.5px;
   line-height: 1.55;
 }
+
+/* ===== Item PO di mobile: tiap baris jadi kartu ===== */
+@media (max-width: 640px) {
+  .items-table {
+    min-width: 0;
+
+    thead {
+      display: none;
+    }
+
+    tbody tr {
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: rgba(10, 22, 40, 0.35);
+    }
+
+    td {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 0;
+      border-bottom: none;
+
+      &::before {
+        flex: 0 0 104px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: rgba(242, 246, 252, 0.55);
+      }
+
+      &:nth-child(1)::before { content: 'Kode'; }
+      &:nth-child(2)::before { content: 'Nama Item'; }
+      &:nth-child(3)::before { content: 'Deskripsi'; }
+      &:nth-child(4)::before { content: 'Qty'; }
+      &:nth-child(5)::before { content: 'Satuan'; }
+      &:nth-child(6)::before { content: 'Harga Satuan'; }
+      &:nth-child(7)::before { content: 'Jumlah'; }
+      &:nth-child(8)::before { content: 'Remarks'; }
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .num {
+      justify-content: space-between;
+      font-weight: 600;
+    }
+
+    td:last-child {
+      justify-content: flex-end;
+      padding-top: 8px;
+    }
+  }
+}
