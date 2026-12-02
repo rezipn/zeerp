@@ -37,6 +37,7 @@ interface StockSum {
   material_id: string;
   gudang: string | null;
   rak: string | null;
+  no_lot: string | null;
   qty_masuk: number;
   qty_keluar: number;
 }
@@ -44,6 +45,7 @@ interface StockSum {
 interface RackOption {
   gudang: string | null;
   rak: string | null;
+  noLot: string | null;
   qty: number;
   key: string;
   label: string;
@@ -71,6 +73,7 @@ interface BatchMoveRow {
   ref_id: string | null;
   gudang: string | null;
   rak: string | null;
+  no_lot: string | null;
   qty_keluar: number;
 }
 
@@ -136,7 +139,8 @@ export class Cutting implements OnInit {
       if (s.material_id !== id) continue;
       const gudang = s.gudang ?? null;
       const rak = s.rak ?? null;
-      const key = `${gudang ?? ''}|${rak ?? ''}`;
+      const noLot = s.no_lot?.trim() ? s.no_lot.trim() : null;
+      const key = `${gudang ?? ''}|${rak ?? ''}|${noLot ?? ''}`;
       const qty = Number(s.qty_masuk) - Number(s.qty_keluar);
       const existing = map.get(key);
       if (existing) {
@@ -145,23 +149,30 @@ export class Cutting implements OnInit {
         map.set(key, {
           gudang,
           rak,
+          noLot,
           qty,
           key,
-          label: gudang ? `${gudang} — Rak ${rak ?? '-'}` : 'Tanpa Lokasi',
+          label:
+            (gudang ? `${gudang} — Rak ${rak ?? '-'}` : 'Tanpa Lokasi') +
+            (noLot ? ` · Lot ${noLot}` : ''),
         });
       }
     }
     // Saat edit, rak asal tetap ditampilkan walau stoknya sekarang 0
     const orig = this.originalMove();
     if (orig) {
-      const key = `${orig.gudang ?? ''}|${orig.rak ?? ''}`;
+      const origLot = orig.no_lot?.trim() ? orig.no_lot.trim() : null;
+      const key = `${orig.gudang ?? ''}|${orig.rak ?? ''}|${origLot ?? ''}`;
       if (!map.has(key)) {
         map.set(key, {
           gudang: orig.gudang,
           rak: orig.rak,
+          noLot: origLot,
           qty: 0,
           key,
-          label: orig.gudang ? `${orig.gudang} — Rak ${orig.rak ?? '-'}` : 'Tanpa Lokasi',
+          label:
+            (orig.gudang ? `${orig.gudang} — Rak ${orig.rak ?? '-'}` : 'Tanpa Lokasi') +
+            (origLot ? ` · Lot ${origLot}` : ''),
         });
       }
     }
@@ -187,7 +198,8 @@ export class Cutting implements OnInit {
     const batch = this.editingBatch();
     const orig = this.originalMove();
     if (batch && orig) {
-      const origKey = `${orig.gudang ?? ''}|${orig.rak ?? ''}`;
+      const origLot = orig.no_lot?.trim() ? orig.no_lot.trim() : null;
+      const origKey = `${orig.gudang ?? ''}|${orig.rak ?? ''}|${origLot ?? ''}`;
       if (origKey === rack.key) {
         return rack.qty + Number(batch.qty_bahan_terpakai) - Number(batch.sisa_bahan);
       }
@@ -235,7 +247,7 @@ export class Cutting implements OnInit {
         supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
         supabase
           .from('stock_movements')
-          .select('material_id, gudang, rak, qty_masuk, qty_keluar')
+          .select('material_id, gudang, rak, no_lot, qty_masuk, qty_keluar')
           .eq('jenis', 'bahan'),
         supabase
           .from('stock_movements')
@@ -248,7 +260,7 @@ export class Cutting implements OnInit {
           .eq('jenis', 'panel'),
         supabase
           .from('stock_movements')
-          .select('ref_id, gudang, rak, qty_keluar')
+          .select('ref_id, gudang, rak, no_lot, qty_keluar')
           .eq('jenis', 'bahan')
           .eq('sumber_transaksi', 'cutting')
           .gt('qty_keluar', 0),
@@ -337,7 +349,8 @@ export class Cutting implements OnInit {
     this.fOrderId.set(batch.order_id);
     this.fMaterialId.set(batch.material_id);
     const orig = this.batchMoves().find((m) => m.ref_id === batch.id);
-    this.fLokasi.set(orig ? `${orig.gudang ?? ''}|${orig.rak ?? ''}` : '');
+    const origLot = orig?.no_lot?.trim() ? orig.no_lot.trim() : null;
+    this.fLokasi.set(orig ? `${orig.gudang ?? ''}|${orig.rak ?? ''}|${origLot ?? ''}` : '');
     this.fTerpakai.set(this.formatNum(Number(batch.qty_bahan_terpakai)));
     const parts = this.batchOutputs(batch.id);
     this.outputs.set(
@@ -513,6 +526,7 @@ export class Cutting implements OnInit {
         gudang_asal: 'Gudang Bahan',
         gudang: rack.gudang,
         rak: rack.rak,
+        no_lot: rack.noLot,
         qty_masuk: 0,
         qty_keluar: terpakai,
         sumber_transaksi: 'cutting',
@@ -526,6 +540,7 @@ export class Cutting implements OnInit {
         order_id: orderId,
         gudang_tujuan: 'Cutting',
         bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
+        no_lot: rack.noLot,
         qty_masuk: p.qty,
         qty_keluar: 0,
         sumber_transaksi: 'cutting',
@@ -542,6 +557,7 @@ export class Cutting implements OnInit {
         gudang_tujuan: 'Gudang Bahan',
         gudang: rack.gudang,
         rak: rack.rak,
+        no_lot: rack.noLot,
         qty_masuk: sisa,
         qty_keluar: 0,
         sumber_transaksi: 'cutting',

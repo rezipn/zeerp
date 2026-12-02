@@ -18,6 +18,7 @@ import { PurchaseOrders } from './purchase-orders/purchase-orders';
 import { Smv } from './smv/smv';
 import { Invoices } from './invoices/invoices';
 import { Panduan } from './panduan/panduan';
+import { Traceability } from './traceability/traceability';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -91,6 +92,13 @@ export const routes: Routes = [
         component: Invoices,
         canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'fg'])],
       },
+      {
+  path: 'operasional/traceability',
+  component: Traceability,
+  canActivate: [
+    roleGuard(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
+  ],
+},
       {
         path: 'admin/users',
         component: UserManagement,

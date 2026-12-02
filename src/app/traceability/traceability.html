@@ -1,0 +1,568 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Traceability</h1>
+      <p>Telusur perjalanan order dan lot bahan — dari bahan masuk sampai invoice.</p>
+    </div>
+    @if ((tab() === 'order' && selectedOrder()) || (tab() === 'lot' && lotNo())) {
+      <button type="button" class="btn-primary" (click)="printReport()">Cetak Laporan</button>
+    }
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    <div class="trace-tabs">
+      <button type="button" class="trace-tab" [class.active]="tab() === 'order'" (click)="tab.set('order')">Jejak Order</button>
+      <button type="button" class="trace-tab" [class.active]="tab() === 'lot'" (click)="tab.set('lot')">Telusur Lot</button>
+    </div>
+
+    @if (tab() === 'order') {
+      <section class="panel">
+        <div class="form-grid form-grid-2">
+          <label>
+            Pilih Order
+            <select (change)="onOrderChange($any($event.target).value)">
+              <option value="" [selected]="!selectedOrderId()">Pilih order…</option>
+              @for (o of orders(); track o.id) {
+                <option [value]="o.id" [selected]="o.id === selectedOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }} ({{ o.buyers?.nama ?? '-' }})</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        @if (loadingDetail()) {
+          <app-loader />
+        } @else if (selectedOrder(); as o) {
+          <div class="trace-summary">
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Buyer</span>
+              <span class="trace-kpi-value">{{ o.buyers?.nama ?? '-' }}</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Style</span>
+              <span class="trace-kpi-value">{{ o.styles?.kode }} {{ o.styles?.nama }}</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Qty Order</span>
+              <span class="trace-kpi-value">{{ formatNum(o.qty_order) }} pcs</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Nilai Order</span>
+              <span class="trace-kpi-value">{{ nilaiOrder() !== null ? formatMoney(nilaiOrder(), o.mata_uang) : '-' }}</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Terkirim</span>
+              <span class="trace-kpi-value">{{ formatNum(totalTerkirim()) }} pcs</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Sisa Tagihan</span>
+              <span class="trace-kpi-value">{{ sisaTagihan() !== null ? formatMoney(sisaTagihan(), o.mata_uang) : '-' }}</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Status</span>
+              <span class="trace-kpi-value">{{ o.status }}</span>
+            </div>
+            <div class="trace-kpi">
+              <span class="trace-kpi-label">Target Selesai</span>
+              <span class="trace-kpi-value">{{ formatDate(o.target_selesai) }}</span>
+            </div>
+          </div>
+        }
+      </section>
+
+      @if (selectedOrder() && !loadingDetail()) {
+        <section class="panel">
+          <h2>Bahan Terpakai (per Lot)</h2>
+          @if (bahanTerpakai().length === 0) {
+            <p class="muted">Belum ada pemakaian bahan untuk order ini.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Bahan</th>
+                    <th>No Lot</th>
+                    <th>Dari Rak</th>
+                    <th>Terpakai</th>
+                    <th>Sumber Lot</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (b of bahanTerpakai(); track $index) {
+                    <tr>
+                      <td>{{ formatDate(b.tanggal) }}</td>
+                      <td>{{ b.materialLabel }}</td>
+                      <td>{{ b.noLot ?? '-' }}</td>
+                      <td>{{ b.gudang ?? '-' }} Rak {{ b.rak ?? '-' }}</td>
+                      <td>{{ formatNum(b.qty) }} {{ b.satuan }}</td>
+                      <td>{{ b.sumberLot }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Cutting</h2>
+          @if (cuttingBatches().length === 0) {
+            <p class="muted">Belum ada cutting.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Bahan</th>
+                    <th>Terpakai</th>
+                    <th>Hasil Panel</th>
+                    <th>Sisa Kembali</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of cuttingBatches(); track c.id) {
+                    <tr>
+                      <td>{{ formatDate(c.tanggal) }}</td>
+                      <td>{{ c.materials?.kode }} {{ c.materials?.nama }}</td>
+                      <td>{{ formatNum(c.qty_bahan_terpakai) }} {{ c.materials?.satuan }}</td>
+                      <td>
+                        <strong>{{ formatNum(c.qty_hasil) }} pcs</strong>
+                        @if (cuttingOutputs(c.id).length > 0) {
+                          <div class="part-chips">
+                            @for (p of cuttingOutputs(c.id); track p.bagian) {
+                              <span class="part-chip">{{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong>@if (p.noLot) { · Lot {{ p.noLot }} }</span>
+                            }
+                          </div>
+                        }
+                      </td>
+                      <td>{{ formatNum(c.sisa_bahan) }} {{ c.materials?.satuan }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Produksi</h2>
+          @if (productionBatches().length === 0) {
+            <p class="muted">Belum ada produksi.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>Qty Selesai</th></tr>
+                </thead>
+                <tbody>
+                  @for (p of productionBatches(); track p.id) {
+                    <tr><td>{{ formatDate(p.tanggal) }}</td><td>{{ formatNum(p.qty_selesai) }} pcs</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Finishing &amp; QC</h2>
+          @if (qcBatches().length === 0) {
+            <p class="muted">Belum ada QC.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>Lulus</th><th>Repair</th><th>Reject</th><th>Alasan Reject</th></tr>
+                </thead>
+                <tbody>
+                  @for (q of qcBatches(); track q.id) {
+                    <tr>
+                      <td>{{ formatDate(q.tanggal) }}</td>
+                      <td>{{ formatNum(q.qty_lulus) }}</td>
+                      <td>{{ formatNum(q.qty_repair) }}</td>
+                      <td>{{ formatNum(q.qty_reject) }}</td>
+                      <td>{{ q.alasan_reject ?? '-' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Pengiriman (Surat Jalan)</h2>
+          @if (shipments().length === 0) {
+            <p class="muted">Belum ada pengiriman.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>No SJ</th><th>Qty Kirim</th><th>Rincian Size</th><th>Penerima</th></tr>
+                </thead>
+                <tbody>
+                  @for (s of shipments(); track s.id) {
+                    <tr>
+                      <td>{{ formatDate(s.tanggal) }}</td>
+                      <td>{{ sjNumber(s) }}</td>
+                      <td>{{ formatNum(s.qty_kirim) }} pcs</td>
+                      <td>{{ rincianText(s) }}</td>
+                      <td>{{ s.penerima ?? s.tujuan ?? '-' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Invoice</h2>
+          @if (invoices().length === 0) {
+            <p class="muted">Belum ada invoice.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>No Invoice</th><th>Qty</th><th>Subtotal</th><th>Total Tagihan</th></tr>
+                </thead>
+                <tbody>
+                  @for (i of invoices(); track i.id) {
+                    <tr>
+                      <td>{{ formatDate(i.tanggal) }}</td>
+                      <td>{{ i.no_invoice }}</td>
+                      <td>{{ formatNum(i.qty) }} pcs</td>
+                      <td>{{ formatMoney(i.subtotal, i.mata_uang) }}</td>
+                      <td>{{ formatMoney(i.total, i.mata_uang) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Timeline</h2>
+          <div class="timeline">
+            @for (e of timeline(); track $index) {
+              <div class="timeline-item">
+                <span class="timeline-dot"></span>
+                <div class="timeline-body">
+                  <span class="timeline-title">{{ e.judul }} <span class="timeline-date">{{ formatDate(e.tanggal) }}</span></span>
+                  <span class="timeline-detail">{{ e.detail }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    @if (tab() === 'lot') {
+      <section class="panel">
+        <div class="form-grid form-grid-2">
+          <label>
+            Bahan
+            <select (change)="lotMaterialId.set($any($event.target).value); lotNo.set('')">
+              <option value="" [selected]="!lotMaterialId()">Pilih bahan…</option>
+              @for (m of materials(); track m.id) {
+                <option [value]="m.id" [selected]="m.id === lotMaterialId()">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
+              }
+            </select>
+          </label>
+          @if (lotMaterialId()) {
+            <label>
+              No Lot
+              <select (change)="lotNo.set($any($event.target).value)">
+                <option value="" [selected]="!lotNo()">Pilih lot…</option>
+                @for (lot of lotOptions(); track lot) {
+                  <option [value]="lot" [selected]="lot === lotNo()">{{ lot }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        @if (lotMaterialId() && lotOptions().length === 0) {
+          <p class="muted">Belum ada lot tercatat untuk bahan ini. Isi kolom No Lot saat Barang Masuk, lalu pilih lot saat Cutting.</p>
+        }
+        @if (lotNo() && lotSisa() !== null) {
+          <p class="hint">Sisa stok lot ini: <strong>{{ formatNum(lotSisa()) }}</strong></p>
+        }
+      </section>
+
+      @if (lotNo()) {
+        <section class="panel">
+          <h2>Penerimaan Lot {{ lotNo() }}</h2>
+          @if (lotPenerimaan().length === 0) {
+            <p class="muted">Tidak ada penerimaan dengan lot ini.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>Supplier</th><th>Qty</th><th>Rak</th><th>Ref Dokumen</th></tr>
+                </thead>
+                <tbody>
+                  @for (g of lotPenerimaan(); track g.id) {
+                    <tr>
+                      <td>{{ formatDate(g.tanggal) }}</td>
+                      <td>{{ g.suppliers?.nama ?? '-' }}</td>
+                      <td>{{ formatNum(g.qty) }} {{ g.satuan ?? g.materials?.satuan }}</td>
+                      <td>{{ g.gudang ?? '-' }} Rak {{ g.rak ?? '-' }}</td>
+                      <td>{{ g.ref_dokumen ?? '-' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Pemakaian Lot {{ lotNo() }}</h2>
+          @if (lotPemakaian().length === 0) {
+            <p class="muted">Lot ini belum dipakai cutting.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>Order</th><th>Dari Rak</th><th>Terpakai</th></tr>
+                </thead>
+                <tbody>
+                  @for (m of lotPemakaian(); track m.id) {
+                    <tr>
+                      <td>{{ formatDate(m.tanggal) }}</td>
+                      <td>{{ orderLabel(m.order_id) }}</td>
+                      <td>{{ m.gudang ?? '-' }} Rak {{ m.rak ?? '-' }}</td>
+                      <td>{{ formatNum(m.qty_keluar) }} {{ m.materials?.satuan }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Pengiriman dari Order Terkait</h2>
+          @if (lotPengiriman().length === 0) {
+            <p class="muted">Belum ada pengiriman dari order yang memakai lot ini.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Tanggal</th><th>No SJ</th><th>Order</th><th>Qty Kirim</th><th>Rincian Size</th></tr>
+                </thead>
+                <tbody>
+                  @for (s of lotPengiriman(); track s.id) {
+                    <tr>
+                      <td>{{ formatDate(s.tanggal) }}</td>
+                      <td>{{ sjNumber(s) }}</td>
+                      <td>{{ orderLabel(s.order_id) }}</td>
+                      <td>{{ formatNum(s.qty_kirim) }} pcs</td>
+                      <td>{{ rincianText(s) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- ===== Tampilan cetak ===== -->
+<div class="trace-print">
+  <div class="trace-head">
+    @if (settings()?.logo) {
+      <img class="trace-logo" [src]="settings()!.logo" alt="logo" />
+    }
+    <div class="trace-company">
+      <div class="trace-company-name">{{ settings()?.nama_perusahaan ?? 'PT Jumpwin Sports Indonesia' }}</div>
+      <div>{{ settings()?.alamat ?? '' }}</div>
+      <div>{{ settings()?.telepon ?? '' }}</div>
+    </div>
+  </div>
+  <h1 class="trace-title">LAPORAN TRACEABILITY</h1>
+
+  @if (tab() === 'order' && selectedOrder(); as o) {
+    <table class="trace-info">
+      <tbody>
+        <tr><td>No Order</td><td>: {{ o.no_order }}</td><td>Buyer</td><td>: {{ o.buyers?.nama ?? '-' }}</td></tr>
+        <tr><td>Style</td><td>: {{ o.styles?.kode }} {{ o.styles?.nama }}</td><td>Qty Order</td><td>: {{ formatNum(o.qty_order) }} pcs</td></tr>
+        <tr><td>Rincian Size</td><td>: {{ o.rincian ?? '-' }}</td><td>Status</td><td>: {{ o.status }}</td></tr>
+        <tr><td>Nilai Order</td><td>: {{ nilaiOrder() !== null ? formatMoneyPrint(nilaiOrder(), o.mata_uang) : '-' }}</td><td>Terkirim</td><td>: {{ formatNum(totalTerkirim()) }} pcs</td></tr>
+        <tr><td>Sisa Tagihan</td><td>: {{ sisaTagihan() !== null ? formatMoneyPrint(sisaTagihan(), o.mata_uang) : '-' }}</td><td>Target Selesai</td><td>: {{ formatDate(o.target_selesai) }}</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">1. Bahan Terpakai (per Lot)</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Bahan</th><th>No Lot</th><th>Dari Rak</th><th>Terpakai</th><th>Sumber Lot</th></tr></thead>
+      <tbody>
+        @for (b of bahanTerpakai(); track $index) {
+          <tr>
+            <td>{{ formatDate(b.tanggal) }}</td>
+            <td>{{ b.materialLabel }}</td>
+            <td>{{ b.noLot ?? '-' }}</td>
+            <td>{{ b.gudang ?? '-' }} Rak {{ b.rak ?? '-' }}</td>
+            <td>{{ formatNum(b.qty) }} {{ b.satuan }}</td>
+            <td>{{ b.sumberLot }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">2. Cutting</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Bahan</th><th>Terpakai</th><th>Hasil Panel</th><th>Sisa Kembali</th></tr></thead>
+      <tbody>
+        @for (c of cuttingBatches(); track c.id) {
+          <tr>
+            <td>{{ formatDate(c.tanggal) }}</td>
+            <td>{{ c.materials?.kode }} {{ c.materials?.nama }}</td>
+            <td>{{ formatNum(c.qty_bahan_terpakai) }} {{ c.materials?.satuan }}</td>
+            <td>{{ formatNum(c.qty_hasil) }} pcs@if (cuttingOutputs(c.id).length > 0) { ({{ outputsText(c.id) }}) }</td>
+            <td>{{ formatNum(c.sisa_bahan) }} {{ c.materials?.satuan }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">3. Produksi</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Qty Selesai</th></tr></thead>
+      <tbody>
+        @for (p of productionBatches(); track p.id) {
+          <tr><td>{{ formatDate(p.tanggal) }}</td><td>{{ formatNum(p.qty_selesai) }} pcs</td></tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">4. Finishing &amp; QC</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Lulus</th><th>Repair</th><th>Reject</th><th>Alasan Reject</th></tr></thead>
+      <tbody>
+        @for (q of qcBatches(); track q.id) {
+          <tr>
+            <td>{{ formatDate(q.tanggal) }}</td>
+            <td>{{ formatNum(q.qty_lulus) }}</td>
+            <td>{{ formatNum(q.qty_repair) }}</td>
+            <td>{{ formatNum(q.qty_reject) }}</td>
+            <td>{{ q.alasan_reject ?? '-' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">5. Pengiriman (Surat Jalan)</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>No SJ</th><th>Qty Kirim</th><th>Rincian Size</th><th>Penerima</th></tr></thead>
+      <tbody>
+        @for (s of shipments(); track s.id) {
+          <tr>
+            <td>{{ formatDate(s.tanggal) }}</td>
+            <td>{{ sjNumber(s) }}</td>
+            <td>{{ formatNum(s.qty_kirim) }} pcs</td>
+            <td>{{ rincianText(s) }}</td>
+            <td>{{ s.penerima ?? s.tujuan ?? '-' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">6. Invoice</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>No Invoice</th><th>Qty</th><th>Subtotal</th><th>Total Tagihan</th></tr></thead>
+      <tbody>
+        @for (i of invoices(); track i.id) {
+          <tr>
+            <td>{{ formatDate(i.tanggal) }}</td>
+            <td>{{ i.no_invoice }}</td>
+            <td>{{ formatNum(i.qty) }} pcs</td>
+            <td>{{ formatMoneyPrint(i.subtotal, i.mata_uang) }}</td>
+            <td>{{ formatMoneyPrint(i.total, i.mata_uang) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @if (tab() === 'lot' && lotNo()) {
+    <table class="trace-info">
+      <tbody>
+        <tr><td>No Lot</td><td>: {{ lotNo() }}</td><td>Sisa Stok Lot</td><td>: {{ lotSisa() !== null ? formatNum(lotSisa()) : '-' }}</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">1. Penerimaan Lot</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Supplier</th><th>Bahan</th><th>Qty</th><th>Rak</th><th>Ref Dokumen</th></tr></thead>
+      <tbody>
+        @for (g of lotPenerimaan(); track g.id) {
+          <tr>
+            <td>{{ formatDate(g.tanggal) }}</td>
+            <td>{{ g.suppliers?.nama ?? '-' }}</td>
+            <td>{{ g.materials?.kode }} {{ g.materials?.nama }}</td>
+            <td>{{ formatNum(g.qty) }} {{ g.satuan ?? g.materials?.satuan }}</td>
+            <td>{{ g.gudang ?? '-' }} Rak {{ g.rak ?? '-' }}</td>
+            <td>{{ g.ref_dokumen ?? '-' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">2. Pemakaian Lot</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>Order</th><th>Dari Rak</th><th>Terpakai</th></tr></thead>
+      <tbody>
+        @for (m of lotPemakaian(); track m.id) {
+          <tr>
+            <td>{{ formatDate(m.tanggal) }}</td>
+            <td>{{ orderLabel(m.order_id) }}</td>
+            <td>{{ m.gudang ?? '-' }} Rak {{ m.rak ?? '-' }}</td>
+            <td>{{ formatNum(m.qty_keluar) }} {{ m.materials?.satuan }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <h2 class="trace-sec">3. Pengiriman dari Order Terkait</h2>
+    <table class="trace-table">
+      <thead><tr><th>Tanggal</th><th>No SJ</th><th>Order</th><th>Qty Kirim</th><th>Rincian Size</th></tr></thead>
+      <tbody>
+        @for (s of lotPengiriman(); track s.id) {
+          <tr>
+            <td>{{ formatDate(s.tanggal) }}</td>
+            <td>{{ sjNumber(s) }}</td>
+            <td>{{ orderLabel(s.order_id) }}</td>
+            <td>{{ formatNum(s.qty_kirim) }} pcs</td>
+            <td>{{ rincianText(s) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <div class="trace-sign">
+    <div class="trace-sign-col">
+      <div>{{ settings()?.ttd1_jabatan ?? '' }}</div>
+      <div class="trace-sign-space"></div>
+      <div>({{ settings()?.ttd1_nama ?? '' }})</div>
+    </div>
+    <div class="trace-sign-col">
+      <div>{{ settings()?.ttd2_jabatan ?? '' }}</div>
+      <div class="trace-sign-space"></div>
+      <div>({{ settings()?.ttd2_nama ?? '' }})</div>
+    </div>
+  </div>
+</div>

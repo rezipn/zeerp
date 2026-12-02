@@ -168,6 +168,15 @@
           </div>
         </div>
       }
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+  <a
+    class="nav-item"
+    routerLink="/operasional/traceability"
+    routerLinkActive="active"
+    (click)="closeSidebar()"
+    ><span class="dot"></span> Traceability</a
+  >
+}
     </nav>
 
     <div class="user-box">

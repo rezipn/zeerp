@@ -143,6 +143,13 @@ export class CommandPalette implements OnInit {
       keywords: 'invoice tagihan faktur billing',
       roles: ['admin', 'manager', 'merchandiser', 'fg'],
     },
+    {
+  label: 'Traceability',
+  route: '/operasional/traceability',
+  group: 'Operasional',
+  keywords: 'traceability telusur jejak lot lacak audit riwayat order',
+  roles: ['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'],
+},
   ];
 
   filtered = computed(() => {

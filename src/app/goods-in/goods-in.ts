@@ -288,19 +288,20 @@ export class GoodsIn implements OnInit {
   }
 
   buildMovement(receiptId: string, material: MaterialRef, qty: number, rak: string | null) {
-    return {
-      tanggal: this.fTanggal(),
-      jenis: 'bahan',
-      material_id: material.id,
-      gudang_tujuan: 'Gudang Bahan',
-      gudang: this.fGudang(),
-      rak,
-      qty_masuk: qty,
-      sumber_transaksi: 'barang_masuk',
-      ref_id: receiptId,
-      catatan: this.fCatatan().trim() || null,
-    };
-  }
+  return {
+    tanggal: this.fTanggal(),
+    jenis: 'bahan',
+    material_id: material.id,
+    gudang_tujuan: 'Gudang Bahan',
+    gudang: this.fGudang(),
+    rak,
+    no_lot: this.fNoLot().trim() || null,
+    qty_masuk: qty,
+    sumber_transaksi: 'barang_masuk',
+    ref_id: receiptId,
+    catatan: this.fCatatan().trim() || null,
+  };
+}
 
   async addReceipt() {
     const material = this.selectedMaterial();
