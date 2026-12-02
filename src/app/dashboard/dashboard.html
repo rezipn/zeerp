@@ -22,7 +22,7 @@
     </div>
 
     @if (canSeeFinance()) {
-      <div class="kpi-grid">
+      <div class="kpi-grid kpi-grid-fin">
         <div class="kpi-card">
           <p class="kpi-label">Pendapatan ({{ periodeLabel() }})</p>
           <p class="kpi-value pos">{{ formatMoney(pendapatanIdr(), 'IDR') }}</p>
@@ -43,7 +43,7 @@
             }
           </p>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card kpi-wide">
           <p class="kpi-label">Laba/Rugi ({{ periodeLabel() }})</p>
           <p class="kpi-value" [class.pos]="labaIdr() >= 0" [class.neg]="labaIdr() < 0">{{ formatMoney(labaIdr(), 'IDR') }}</p>
           <p class="kpi-sub">
