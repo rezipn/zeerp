@@ -29,6 +29,14 @@
       >
         <span class="dot"></span> Dashboard
       </a>
+      <a
+  class="nav-item"
+  routerLink="/panduan"
+  routerLinkActive="active"
+  (click)="closeSidebar()"
+>
+  <span class="dot"></span> Panduan
+</a>
 
       @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
         <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">

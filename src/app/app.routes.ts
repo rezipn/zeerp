@@ -17,6 +17,7 @@ import { UserManagement } from './user-management/user-management';
 import { PurchaseOrders } from './purchase-orders/purchase-orders';
 import { Smv } from './smv/smv';
 import { Invoices } from './invoices/invoices';
+import { Panduan } from './panduan/panduan';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -27,6 +28,7 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: Dashboard },
+      { path: 'panduan', component: Panduan },
       {
         path: 'master/style-bom',
         component: StyleBom,

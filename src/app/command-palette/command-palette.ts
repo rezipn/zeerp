@@ -46,6 +46,13 @@ export class CommandPalette implements OnInit {
       roles: ['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc', 'viewer'],
     },
     {
+  label: 'Panduan Penggunaan',
+  route: '/panduan',
+  group: 'Umum',
+  keywords: 'panduan cara pakai bantuan help tutorial alur flowchart',
+  roles: ['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc', 'viewer'],
+},
+    {
       label: 'Style & BOM',
       route: '/master/style-bom',
       group: 'Master Data',
