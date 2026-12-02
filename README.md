@@ -13,11 +13,7 @@ ERP garment berbasis web untuk **PT Jumpwin Sports Indonesia** — mengelola alu
 
 **https://rezipn.github.io/zeerp/**
 
-Akun demo:
-
-| Email             | Password  |
-| ----------------- | --------- |
-| reziipn@gmail.com | rezipn123 | ZeeRp240401! |
+Akun demo tersedia untuk keperluan portofolio — silakan hubungi saya untuk akses.
 
 ## ✨ Fitur
 
