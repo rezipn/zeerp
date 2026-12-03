@@ -41,7 +41,7 @@
                   <td>
                     <div class="part-chips">
                       @for (p of row.parts; track p.bagian) {
-                        <span class="part-chip" [class.limit]="p.qty === row.sets && row.parts.length > 1">
+                        <span class="part-chip">
                           {{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong>
                         </span>
                       }
@@ -53,7 +53,7 @@
             </tbody>
           </table>
         </div>
-        <p class="hint">Klik order untuk mengisi form produksi. Set lengkap dibatasi bagian paling sedikit (ditandai kuning).</p>
+        <p class="hint">Klik order untuk mengisi form produksi. Kolom Set Lengkap hanya info jumlah set utuh yang tersedia.</p>
       }
     </section>
 
@@ -82,20 +82,17 @@
             Catatan
             <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
           </label>
-          @if (setsAvailable() !== null) {
+          @if (previewParts(); as pp) {
             <div class="preview-box">
               <p class="preview-title">
-                Set lengkap tersedia: {{ formatNum(setsAvailable()) }} set
-                @if (limitingPart(); as lp) {
-                  (dibatasi {{ lp.bagian }}: {{ formatNum(lp.qty) }} pcs)
-                }
-                @if (editingId()) { — termasuk qty produksi ini yang dikembalikan }
+                Panel yang akan terpotong (qty bebas, potongan sebatas stok tiap bagian):
+                @if (editingId()) { — termasuk potongan produksi ini yang dikembalikan }
               </p>
-              @for (p of selectedParts(); track p.bagian) {
+              @for (p of pp; track p.bagian) {
                 <p class="preview-line">
-                  {{ p.bagian }} — <strong>{{ formatNum(p.qty) }} pcs</strong>
-                  @if (limitingPart() && p.bagian === limitingPart()!.bagian && selectedParts().length > 1) {
-                    <span class="warn">pembatas</span>
+                  {{ p.bagian }} — stok <strong>{{ formatNum(p.tersedia) }} pcs</strong>, terpotong <strong>{{ formatNum(p.terpotong) }} pcs</strong>
+                  @if (p.terpotong < (parseNum(fQty()) ?? 0)) {
+                    <span class="warn">stok bagian ini kurang, terpotong sebatas stok</span>
                   }
                 </p>
               }
@@ -106,10 +103,10 @@
               <p class="preview-title">Aksesoris yang akan terpotong (dari BOM):</p>
               @for (acc of accessoryPreview(); track acc.kode) {
                 <p class="preview-line">
-                  {{ acc.kode }} {{ acc.nama }} — {{ formatNum(acc.perPcs) }} {{ acc.satuan }}/pcs × qty = <strong>{{ formatNum(acc.total) }} {{ acc.satuan }}</strong>
-                  (stok: {{ formatNum(acc.stok) }})
+                  {{ acc.kode }} {{ acc.nama }} — {{ formatNum(acc.perPcs) }} {{ acc.satuan }}/pcs × qty = {{ formatNum(acc.total) }} {{ acc.satuan }},
+                  terpotong <strong>{{ formatNum(acc.terpotong) }} {{ acc.satuan }}</strong> (stok: {{ formatNum(acc.stok) }})
                   @if (acc.total > acc.stok) {
-                    <span class="warn">stok kurang!</span>
+                    <span class="warn">stok kurang, terpotong sebatas stok</span>
                   }
                 </p>
               }

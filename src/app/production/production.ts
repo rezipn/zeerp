@@ -35,6 +35,7 @@ interface MovementSum {
   bagian: string | null;
   qty_masuk: number;
   qty_keluar: number;
+  ref_id: string | null;
 }
 
 interface PartQty {
@@ -132,21 +133,47 @@ export class Production implements OnInit {
     return id ? this.partsOf(id) : [];
   });
 
-  // Set yang boleh dipakai: saat edit order yang sama, qty lama dianggap kembali dulu
-  setsAvailable = computed(() => {
+  // Stok panel yang tersedia untuk form: saat edit order yang sama,
+  // potongan produksi lama dianggap kembali dulu (sesuai mutasi aslinya).
+  availablePartsOf(orderId: string): PartQty[] {
+    const parts = this.partsOf(orderId).map((p) => ({ ...p }));
+    const editing = this.editingBatch();
+    if (editing && editing.order_id === orderId) {
+      for (const m of this.panelMovements()) {
+        if (m.ref_id !== editing.id) continue;
+        const part = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
+        const found = parts.find((p) => p.bagian === part);
+        if (found) found.qty += Number(m.qty_keluar);
+        else parts.push({ bagian: part, qty: Number(m.qty_keluar) });
+      }
+    }
+    return parts.sort((a, b) => a.bagian.localeCompare(b.bagian));
+  }
+
+  availableBahanOf(materialId: string): number {
+    let stok = this.bahanStock().get(materialId) ?? 0;
+    const editing = this.editingBatch();
+    if (editing) {
+      for (const m of this.bahanMovements()) {
+        if (m.ref_id === editing.id && m.material_id === materialId) {
+          stok += Number(m.qty_keluar);
+        }
+      }
+    }
+    return stok;
+  }
+
+  // Pratinjau potongan panel: qty bebas, tapi potongan per bagian
+  // tidak pernah melebihi stok bagian itu (tidak ada stok minus).
+  previewParts = computed(() => {
     const id = this.fOrderId();
     if (!id) return null;
-    const sets = this.setsOf(id);
-    const editing = this.editingBatch();
-    if (editing && editing.order_id === id) {
-      return sets + Number(editing.qty_selesai);
-    }
-    return sets;
-  });
-
-  limitingPart = computed(() => {
-    const id = this.fOrderId();
-    return id ? this.limitingPartOf(id) : null;
+    const qty = Math.round(this.parseNum(this.fQty()) ?? 0);
+    return this.availablePartsOf(id).map((p) => ({
+      bagian: p.bagian,
+      tersedia: p.qty,
+      terpotong: Math.min(qty, Math.max(0, p.qty)),
+    }));
   });
 
   bahanStock = computed(() => {
@@ -173,14 +200,19 @@ export class Production implements OnInit {
           b.kebutuhan_per_pcs !== null &&
           Number(b.kebutuhan_per_pcs) > 0,
       )
-      .map((b) => ({
-        kode: b.materials.kode,
-        nama: b.materials.nama,
-        satuan: b.materials.satuan,
-        perPcs: Number(b.kebutuhan_per_pcs),
-        total: Number(b.kebutuhan_per_pcs) * qty,
-        stok: this.bahanStock().get(b.material_id) ?? 0,
-      }));
+      .map((b) => {
+        const total = Number(b.kebutuhan_per_pcs) * qty;
+        const stok = this.availableBahanOf(b.material_id);
+        return {
+          kode: b.materials.kode,
+          nama: b.materials.nama,
+          satuan: b.materials.satuan,
+          perPcs: Number(b.kebutuhan_per_pcs),
+          total,
+          stok,
+          terpotong: Math.min(total, Math.max(0, stok)),
+        };
+      });
   });
 
   async ngOnInit() {
@@ -201,11 +233,11 @@ export class Production implements OnInit {
       supabase.from('bom_items').select('*, materials(kode, nama, jenis, satuan)'),
       supabase
         .from('stock_movements')
-        .select('material_id, order_id, bagian, qty_masuk, qty_keluar')
+        .select('material_id, order_id, bagian, qty_masuk, qty_keluar, ref_id')
         .eq('jenis', 'panel'),
       supabase
         .from('stock_movements')
-        .select('material_id, order_id, qty_masuk, qty_keluar')
+        .select('material_id, order_id, qty_masuk, qty_keluar, ref_id')
         .eq('jenis', 'bahan'),
       supabase
         .from('stock_movements')
@@ -397,9 +429,14 @@ export class Production implements OnInit {
   }
 
   buildMovements(batchId: string, order: OrderRef, qtyInt: number): Record<string, unknown>[] {
-    const parts = this.partsOf(order.id);
+    // Qty selesai bebas (tidak dibatasi set lengkap), tapi potongan per
+    // bagian tidak pernah melebihi stok bagian itu — tidak ada stok minus.
+    const parts = this.availablePartsOf(order.id);
     const movements: Record<string, unknown>[] = [
-      ...parts.map((p) => ({
+      ...parts
+        .map((p) => ({ bagian: p.bagian, keluar: Math.min(qtyInt, Math.max(0, p.qty)) }))
+        .filter((p) => p.keluar > 0)
+        .map((p) => ({
         tanggal: this.fTanggal(),
         jenis: 'panel',
         material_id: null,
@@ -407,7 +444,7 @@ export class Production implements OnInit {
         gudang_asal: 'Cutting',
         bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
         qty_masuk: 0,
-        qty_keluar: qtyInt,
+        qty_keluar: p.keluar,
         sumber_transaksi: 'produksi',
         ref_id: batchId,
         catatan: this.fCatatan().trim() || null,
@@ -434,6 +471,9 @@ export class Production implements OnInit {
         Number(b.kebutuhan_per_pcs) > 0,
     );
     for (const acc of accessories) {
+      const perlu = Number(acc.kebutuhan_per_pcs) * qtyInt;
+      const keluar = Math.min(perlu, Math.max(0, this.availableBahanOf(acc.material_id)));
+      if (keluar <= 0) continue;
       movements.push({
         tanggal: this.fTanggal(),
         jenis: 'bahan',
@@ -441,7 +481,7 @@ export class Production implements OnInit {
         order_id: order.id,
         gudang_asal: 'Gudang Bahan',
         qty_masuk: 0,
-        qty_keluar: Number(acc.kebutuhan_per_pcs) * qtyInt,
+        qty_keluar: keluar,
         sumber_transaksi: 'produksi',
         ref_id: batchId,
         catatan: null,
@@ -455,16 +495,8 @@ export class Production implements OnInit {
     const qty = this.parseNum(this.fQty());
     if (!order || !qty || qty <= 0) return;
     const qtyInt = Math.round(qty);
-    const sets = this.setsAvailable() ?? 0;
-    if (qtyInt > sets) {
-      const limiting = this.limitingPartOf(order.id);
-      this.errorMsg.set(
-        limiting
-          ? `Qty selesai (${this.formatNum(qtyInt)}) melebihi set lengkap yang tersedia (${this.formatNum(sets)} set, dibatasi ${limiting.bagian}: ${this.formatNum(limiting.qty)} pcs). Tambah cutting bagian itu dulu.`
-          : `Qty selesai (${this.formatNum(qtyInt)}) melebihi stok panel order ini. Tambah cutting dulu.`,
-      );
-      return;
-    }
+    // Qty selesai bebas: tidak dibatasi set lengkap. Potongan panel &
+    // aksesoris dibatasi stok masing-masing di buildMovements (anti minus).
 
     const editing = this.editingBatch();
     // Saat edit: qty tidak boleh dikurangi di bawah yang sudah dipakai Finishing & QC
