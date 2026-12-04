@@ -1,7 +1,6 @@
 <div class="layout">
   <div class="backdrop" [class.show]="sidebarOpen()" (click)="closeSidebar()"></div>
-
-  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <aside class="sidebar" [class.open]="sidebarOpen()" data-lenis-prevent>
     <div class="brand">
       <svg class="logo" viewBox="0 0 56 40" aria-hidden="true">
         <path

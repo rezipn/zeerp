@@ -94,8 +94,8 @@
 
   <!-- Produksi -->
   <rect x="260" y="588" width="240" height="56" rx="10" fill="#1b3355" stroke="#3b82f6" stroke-width="1.5"></rect>
-  <text x="380" y="612" text-anchor="middle" fill="#f2f6fc" font-size="15" font-weight="700">Produksi</text>
-  <text x="380" y="631" text-anchor="middle" fill="#9fb3c8" font-size="11">jahit panel jadi barang</text>
+  <text x="380" y="612" text-anchor="middle" fill="#f2f6fc" font-size="15" font-weight="700">Produksi Per Jam</text>
+  <text x="380" y="631" text-anchor="middle" fill="#9fb3c8" font-size="11">input per jam per line, Tutup Hari ke WIP</text>
   <line x1="380" y1="644" x2="380" y2="664" stroke="#93c5fd" stroke-width="1.5" marker-end="url(#arr)"></line>
 
   <!-- Finishing & QC -->
@@ -218,12 +218,12 @@
           </tr>
           <tr>
             <td><strong>Produksi</strong></td>
-            <td>Dashboard, Order &amp; Style, Produksi, SMV</td>
+            <td>Dashboard, Order &amp; Style, Produksi Per Jam, Produksi, SMV</td>
             <td>Data produksi (SMV hanya lihat)</td>
           </tr>
           <tr>
             <td><strong>QC</strong></td>
-            <td>Dashboard, Order &amp; Style, Finishing &amp; QC, Barang Sisa</td>
+            <td>Dashboard, Order &amp; Style, Produksi Per Jam (lihat), Finishing &amp; QC, Barang Sisa</td>
             <td>Data finishing &amp; QC</td>
           </tr>
           <tr>
@@ -271,7 +271,7 @@
     @if (profile.canAccess(['admin', 'manager', 'merchandiser'])) {
       <h3>Style &amp; BOM</h3>
       <ol class="guide-steps">
-        <li>Buat <strong>Style</strong> baru (kode + nama), lalu susun <strong>BOM</strong>-nya: bahan apa saja yang dipakai dan berapa kebutuhan per pcs.</li>
+        <li>Buat <strong>Barang Jadi</strong> baru (kode + nama barang jadi), lalu susun <strong>BOM</strong>-nya: bahan apa saja yang dipakai dan berapa kebutuhan per pcs.</li>
         <li>Bahan baru dibuat lewat tombol <strong>+ Bahan Baru</strong> (kode, nama, jenis, warna, satuan, klasifikasi, supplier).</li>
         <li>Bahan yang sudah tidak dipakai gunakan <strong>Nonaktifkan</strong> — riwayat stoknya tetap aman, tapi tidak muncul lagi di pilihan.</li>
       </ol>
@@ -334,12 +334,28 @@
       </p>
     }
 
+    @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi', 'qc'])) {
+      <h3>Produksi Per Jam</h3>
+      <ol class="guide-steps">
+        <li>Pilih tanggal, lalu klik <strong>+ Baris Baru</strong>: pilih Line, Barang Jadi, dan Order yang sedang jalan.</li>
+        <li>Isi MP dan Jam Kerja. SMV diisi manual (terisi awal dari Master SMV, boleh diubah), Target per Hari terhitung otomatis dari Eff Target dan boleh diubah manual.</li>
+        <li>Setiap jam, isi output di kolom Jam Ke 1–12. Kolom Minutes, Per Jam, Eff Target, Menit Hasil, dan EFF terhitung otomatis.</li>
+        <li>Di akhir hari klik <strong>Tutup Hari</strong>: total output diposting sebagai hasil produksi order itu, panel terpotong, dan hasilnya masuk WIP untuk diperiksa Finishing &amp; QC.</li>
+      </ol>
+      <p class="note">
+        Selama masih Draft, angka per jam hanya monitoring dan belum menyentuh
+        stok. Hari yang sudah ditutup bisa dibuka kembali oleh Admin selama
+        hasilnya belum diambil QC. Satu line boleh berganti style di hari yang
+        sama dengan membuat baris kedua.
+      </p>
+    }
+
     @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
       <h3>Produksi</h3>
       <ol class="guide-steps">
+        <li>Menu ini sekarang untuk koreksi/pencatatan manual di luar Produksi Per Jam.</li>
         <li>Klik <strong>+ Produksi Baru</strong>, pilih Order.</li>
-        <li>Tampil stok panel per bagian — bagian yang paling sedikit ditandai kuning sebagai pembatas.</li>
-        <li>Isi Qty Selesai. Jumlah ini mengurangi semua bagian panel sekaligus, jadi tidak bisa melebihi bagian yang paling sedikit.</li>
+        <li>Isi Qty Selesai — bebas, tidak dibatasi bagian panel yang paling sedikit. Panel dan aksesoris terpotong sebatas stok yang ada, stok tidak akan minus.</li>
         <li>Simpan. Status order otomatis berubah mengikuti progres.</li>
       </ol>
       <p class="note">
@@ -355,6 +371,10 @@
         <li>Isi hasil pemeriksaan: Qty Lulus, Qty Repair, Qty Reject.</li>
         <li>Simpan. Yang lulus masuk stok Gudang FG, yang reject masuk Barang Sisa.</li>
       </ol>
+      <p class="note">
+        Qty Repair tidak keluar dari WIP: barangnya dikembalikan ke Produksi
+        untuk diperbaiki, lalu diperiksa QC lagi dari WIP yang sama.
+      </p>
     }
 
     @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'fg'])) {

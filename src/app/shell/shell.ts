@@ -1,9 +1,9 @@
 import { AfterViewInit, Component, HostListener, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { animate, stagger } from 'animejs';
 import { supabase } from '../supabase';
 import { CommandPalette } from '../command-palette/command-palette';
 import { ProfileService } from '../profile.service';
+import { AnimationService } from '../animation.service';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommandPalette],
@@ -13,6 +13,7 @@ import { ProfileService } from '../profile.service';
 })
 export class Shell implements OnInit, AfterViewInit {
   private router = inject(Router);
+  private anim = inject(AnimationService);
   profile = inject(ProfileService);
 
   userEmail = signal('');
@@ -41,13 +42,8 @@ export class Shell implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    animate('.nav-item', {
-      y: [10, 0],
-      opacity: [0, 1],
-      duration: 420,
-      delay: stagger(45),
-      ease: 'outQuad',
-    });
+    this.anim.init();
+    this.anim.animateNavItems();
   }
 
   toggleSidebar() {
