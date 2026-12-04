@@ -196,6 +196,7 @@
       <div class="user-meta">
         <span class="user-email" [title]="userEmail()">{{ userEmail() }}</span>
         <span class="user-role">{{ profile.role() ?? '…' }}</span>
+        <button type="button" class="logout" (click)="openPw()">Ganti Password</button>
         <button type="button" class="logout" (click)="onLogout()">Keluar</button>
       </div>
     </div>
@@ -214,5 +215,35 @@
 
   @if (paletteOpen()) {
     <app-command-palette (closed)="paletteOpen.set(false)" />
+  }
+
+  @if (pwOpen()) {
+    <div class="pw-backdrop" (click)="pwOpen.set(false)">
+      <div class="pw-modal" (click)="$event.stopPropagation()">
+        <h3>Ganti Password</h3>
+        @if (pwSukses()) {
+          <p class="pw-ok">Password berhasil diganti. Gunakan password baru saat login berikutnya.</p>
+          <button type="button" class="pw-btn" (click)="pwOpen.set(false)">Tutup</button>
+        } @else {
+          <label>
+            Password Baru
+            <input type="password" [value]="pwBaru()" (input)="pwBaru.set($any($event.target).value)" autocomplete="new-password" />
+          </label>
+          <label>
+            Konfirmasi Password Baru
+            <input type="password" [value]="pwKonfirmasi()" (input)="pwKonfirmasi.set($any($event.target).value)" autocomplete="new-password" />
+          </label>
+          @if (pwError()) {
+            <p class="pw-error">{{ pwError() }}</p>
+          }
+          <div class="pw-actions">
+            <button type="button" class="pw-btn ghost" (click)="pwOpen.set(false)">Batal</button>
+            <button type="button" class="pw-btn" (click)="gantiPassword()" [disabled]="pwSaving()">
+              {{ pwSaving() ? 'Menyimpan…' : 'Simpan Password Baru' }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
   }
 </div>

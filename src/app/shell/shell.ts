@@ -24,6 +24,46 @@ export class Shell implements OnInit, AfterViewInit {
   paletteOpen = signal(false);
   themeService = inject(ThemeService);
 
+  pwOpen = signal(false);
+pwBaru = signal('');
+pwKonfirmasi = signal('');
+pwSaving = signal(false);
+pwError = signal('');
+pwSukses = signal(false);
+
+openPw() {
+  this.pwBaru.set('');
+  this.pwKonfirmasi.set('');
+  this.pwError.set('');
+  this.pwSukses.set(false);
+  this.pwOpen.set(true);
+}
+
+async gantiPassword() {
+  this.pwError.set('');
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) {
+    this.pwError.set('Sesi login berakhir. Keluar lalu login lagi, baru ganti password.');
+    return;
+  }
+  if (this.pwBaru().length < 8) {
+    this.pwError.set('Password minimal 8 karakter.');
+    return;
+  }
+  if (this.pwBaru() !== this.pwKonfirmasi()) {
+    this.pwError.set('Konfirmasi password tidak sama.');
+    return;
+  }
+  this.pwSaving.set(true);
+  const { error } = await supabase.auth.updateUser({ password: this.pwBaru() });
+  this.pwSaving.set(false);
+  if (error) {
+    this.pwError.set('Gagal: ' + error.message);
+    return;
+  }
+  this.pwSukses.set(true);
+}
+
   @HostListener('window:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -61,3 +101,4 @@ export class Shell implements OnInit, AfterViewInit {
     this.router.navigate(['/login']);
   }
 }
+
