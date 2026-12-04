@@ -29,7 +29,7 @@
 
   p {
     margin: 0;
-    color: rgba(242, 246, 252, 0.6);
+    color: rgb(var(--text-rgb) / 0.6);
     font-size: 13.5px;
   }
 }
@@ -40,18 +40,18 @@
   border-radius: 12px;
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fecaca;
+  color: var(--danger-soft);
   font-size: 13.5px;
 }
 
 .muted {
-  color: rgba(242, 246, 252, 0.55);
+  color: rgb(var(--text-rgb) / 0.55);
   font-size: 14px;
 }
 
 .panel {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgb(var(--surface-rgb) / 0.05);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
   border-radius: 18px;
   padding: 18px;
   margin-bottom: 18px;
@@ -76,22 +76,22 @@ table {
   th {
     text-align: left;
     padding: 10px 12px;
-    color: rgba(242, 246, 252, 0.55);
+    color: rgb(var(--text-rgb) / 0.55);
     font-size: 11.5px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.12);
     white-space: nowrap;
   }
 
   td {
     padding: 10px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.06);
     vertical-align: middle;
   }
 
   tbody tr:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgb(var(--surface-rgb) / 0.04);
   }
 }
 
@@ -102,7 +102,7 @@ table {
   border-radius: 999px;
   background: rgba(59, 130, 246, 0.18);
   border: 1px solid rgba(96, 165, 250, 0.4);
-  color: #bfdbfe;
+  color: var(--accent-soft);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -111,9 +111,9 @@ table {
 .role-select {
   padding: 8px 11px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(10, 22, 40, 0.55);
-  color: #f2f6fc;
+  border: 1px solid rgb(var(--surface-rgb) / 0.16);
+  background: rgb(var(--panel-rgb) / 0.55);
+  color: var(--text);
   font-family: inherit;
   font-size: 13.5px;
 
@@ -141,7 +141,7 @@ table {
 .hint {
   margin: 12px 0 0;
   font-size: 12px;
-  color: rgba(242, 246, 252, 0.5);
+  color: rgb(var(--text-rgb) / 0.5);
 }
 
 @media (max-width: 860px) {

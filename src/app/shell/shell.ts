@@ -4,6 +4,7 @@ import { supabase } from '../supabase';
 import { CommandPalette } from '../command-palette/command-palette';
 import { ProfileService } from '../profile.service';
 import { AnimationService } from '../animation.service';
+import { ThemeService } from '../theme.service';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommandPalette],
@@ -21,6 +22,7 @@ export class Shell implements OnInit, AfterViewInit {
   masterOpen = signal(true);
   opsOpen = signal(true);
   paletteOpen = signal(false);
+  themeService = inject(ThemeService);
 
   @HostListener('window:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent) {

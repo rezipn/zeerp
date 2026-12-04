@@ -187,6 +187,10 @@
 }
     </nav>
 
+    <button type="button" class="theme-toggle" (click)="themeService.toggle()">
+      {{ themeService.theme() === 'dark' ? '☀ Mode Terang' : '☾ Mode Gelap' }}
+    </button>
+
     <div class="user-box">
       <div class="avatar">{{ userEmail().charAt(0).toUpperCase() }}</div>
       <div class="user-meta">

@@ -23,7 +23,7 @@
 
   p {
     margin: 0;
-    color: rgba(242, 246, 252, 0.6);
+    color: rgb(var(--text-rgb) / 0.6);
     font-size: 13.5px;
   }
 }
@@ -40,18 +40,18 @@
   border-radius: 12px;
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fecaca;
+  color: var(--danger-soft);
   font-size: 13.5px;
 }
 
 .muted {
-  color: rgba(242, 246, 252, 0.55);
+  color: rgb(var(--text-rgb) / 0.55);
   font-size: 14px;
 }
 
 .panel {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgb(var(--surface-rgb) / 0.05);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
   border-radius: 18px;
   padding: 18px;
   margin-bottom: 18px;
@@ -76,27 +76,27 @@ table {
   th {
     text-align: left;
     padding: 10px 12px;
-    color: rgba(242, 246, 252, 0.55);
+    color: rgb(var(--text-rgb) / 0.55);
     font-size: 11.5px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.12);
     white-space: nowrap;
   }
 
   td {
     padding: 10px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.06);
     vertical-align: middle;
   }
 
   tbody tr:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgb(var(--surface-rgb) / 0.04);
   }
 
   .kode-cell {
     font-weight: 600;
-    color: #93c5fd;
+    color: var(--accent-text);
     white-space: nowrap;
   }
 
@@ -139,9 +139,9 @@ table {
 .btn-ghost {
   padding: 8px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f2f6fc;
+  border: 1px solid rgb(var(--surface-rgb) / 0.2);
+  background: rgb(var(--surface-rgb) / 0.06);
+  color: var(--text);
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -149,7 +149,7 @@ table {
   white-space: nowrap;
 
   &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgb(var(--surface-rgb) / 0.12);
   }
 
   &:disabled {
@@ -163,7 +163,7 @@ table {
   border-radius: 8px;
   border: 1px solid rgba(248, 113, 113, 0.4);
   background: rgba(239, 68, 68, 0.12);
-  color: #fecaca;
+  color: var(--danger-soft);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -181,16 +181,16 @@ table {
     flex-direction: column;
     gap: 5px;
     font-size: 12px;
-    color: rgba(242, 246, 252, 0.65);
+    color: rgb(var(--text-rgb) / 0.65);
   }
 
   input,
   select {
     padding: 9px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(10, 22, 40, 0.55);
-    color: #f2f6fc;
+    border: 1px solid rgb(var(--surface-rgb) / 0.16);
+    background: rgb(var(--panel-rgb) / 0.55);
+    color: var(--text);
     font-family: inherit;
     font-size: 13.5px;
 
@@ -254,7 +254,7 @@ table {
   max-height: 64px;
   max-width: 220px;
   object-fit: contain;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgb(var(--surface-rgb) / 0.9);
   border-radius: 8px;
   padding: 4px;
   margin-top: 4px;
@@ -286,9 +286,9 @@ table {
   select {
     padding: 8px 30px 8px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(10, 22, 40, 0.55);
-    color: #f2f6fc;
+    border: 1px solid rgb(var(--surface-rgb) / 0.16);
+    background: rgb(var(--panel-rgb) / 0.55);
+    color: var(--text);
     font-family: inherit;
     font-size: 13px;
     appearance: none;
@@ -312,9 +312,9 @@ table {
     min-width: 70px;
     padding: 7px 9px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(10, 22, 40, 0.55);
-    color: #f2f6fc;
+    border: 1px solid rgb(var(--surface-rgb) / 0.14);
+    background: rgb(var(--panel-rgb) / 0.55);
+    color: var(--text);
     font-family: inherit;
     font-size: 13px;
 
@@ -337,14 +337,14 @@ table {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    color: rgba(242, 246, 252, 0.75);
+    color: rgb(var(--text-rgb) / 0.75);
   }
 
   .grand {
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 1px solid rgb(var(--surface-rgb) / 0.16);
     padding-top: 8px;
     font-size: 15px;
-    color: #f2f6fc;
+    color: var(--text);
   }
 }
 
@@ -542,9 +542,9 @@ table {
 .tax-box {
   margin-top: 18px;
   padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--surface-rgb) / 0.03);
 
   h3 {
     margin: 0 0 10px;
@@ -557,7 +557,7 @@ table {
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgb(var(--surface-rgb) / 0.05);
 
   &:last-of-type {
     border-bottom: none;
@@ -585,15 +585,15 @@ table {
   align-items: center;
   gap: 5px;
   font-size: 13px;
-  color: rgba(242, 246, 252, 0.65);
+  color: rgb(var(--text-rgb) / 0.65);
 
   input {
     width: 72px;
     padding: 7px 9px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(10, 22, 40, 0.55);
-    color: #f2f6fc;
+    border: 1px solid rgb(var(--surface-rgb) / 0.16);
+    background: rgb(var(--panel-rgb) / 0.55);
+    color: var(--text);
     font-family: inherit;
     font-size: 13px;
 
@@ -615,7 +615,7 @@ table {
   border-radius: 50%;
   border: 1px solid rgba(147, 197, 253, 0.6);
   background: rgba(59, 130, 246, 0.15);
-  color: #93c5fd;
+  color: var(--accent-text);
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 700;
@@ -636,7 +636,7 @@ table {
   white-space: nowrap;
 
   &.minus {
-    color: #fca5a5;
+    color: var(--danger-text);
   }
 }
 
@@ -662,11 +662,11 @@ table {
 
     tbody tr {
       display: block;
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgb(var(--surface-rgb) / 0.12);
       border-radius: 12px;
       padding: 10px 12px;
       margin-bottom: 12px;
-      background: rgba(10, 22, 40, 0.35);
+      background: rgb(var(--panel-rgb) / 0.35);
     }
 
     td {
@@ -681,7 +681,7 @@ table {
         font-size: 11px;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: rgba(242, 246, 252, 0.55);
+        color: rgb(var(--text-rgb) / 0.55);
       }
 
       &:nth-child(1)::before { content: 'Kode'; }
@@ -760,7 +760,7 @@ table {
 .btn-delete {
   border-color: rgba(248, 113, 113, 0.45);
   background: rgba(239, 68, 68, 0.12);
-  color: #fecaca;
+  color: var(--danger-soft);
 
   &:hover:not(:disabled) {
     background: rgba(239, 68, 68, 0.25);
@@ -786,9 +786,9 @@ table {
   padding: 22px;
   border-radius: 18px;
   background: rgba(16, 32, 56, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--surface-rgb) / 0.12);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-  color: #f2f6fc;
+  color: var(--text);
   font-family: 'Poppins', system-ui, sans-serif;
   animation: fadeUp 0.25s ease both;
 
@@ -801,7 +801,7 @@ table {
     margin: 0 0 18px;
     font-size: 13.5px;
     line-height: 1.6;
-    color: rgba(242, 246, 252, 0.75);
+    color: rgb(var(--text-rgb) / 0.75);
   }
 }
 

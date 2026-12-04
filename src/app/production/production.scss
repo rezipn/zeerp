@@ -23,7 +23,7 @@
 
   p {
     margin: 0;
-    color: rgba(242, 246, 252, 0.6);
+    color: rgb(var(--text-rgb) / 0.6);
     font-size: 13.5px;
   }
 }
@@ -34,18 +34,18 @@
   border-radius: 12px;
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fecaca;
+  color: var(--danger-soft);
   font-size: 13.5px;
 }
 
 .muted {
-  color: rgba(242, 246, 252, 0.55);
+  color: rgb(var(--text-rgb) / 0.55);
   font-size: 14px;
 }
 
 .panel {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgb(var(--surface-rgb) / 0.05);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
   border-radius: 18px;
   padding: 18px;
   margin-bottom: 18px;
@@ -70,27 +70,27 @@ table {
   th {
     text-align: left;
     padding: 10px 12px;
-    color: rgba(242, 246, 252, 0.55);
+    color: rgb(var(--text-rgb) / 0.55);
     font-size: 11.5px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.12);
     white-space: nowrap;
   }
 
   td {
     padding: 10px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.06);
     vertical-align: middle;
   }
 
   tbody tr:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgb(var(--surface-rgb) / 0.04);
   }
 
   .kode-cell {
     font-weight: 600;
-    color: #93c5fd;
+    color: var(--accent-text);
     white-space: nowrap;
   }
 }
@@ -101,7 +101,7 @@ table {
   border-radius: 999px;
   background: rgba(59, 130, 246, 0.18);
   border: 1px solid rgba(96, 165, 250, 0.4);
-  color: #bfdbfe;
+  color: var(--accent-soft);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -147,16 +147,16 @@ table {
     flex-direction: column;
     gap: 5px;
     font-size: 12px;
-    color: rgba(242, 246, 252, 0.65);
+    color: rgb(var(--text-rgb) / 0.65);
   }
 
   input,
   select {
     padding: 9px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(10, 22, 40, 0.55);
-    color: #f2f6fc;
+    border: 1px solid rgb(var(--surface-rgb) / 0.16);
+    background: rgb(var(--panel-rgb) / 0.55);
+    color: var(--text);
     font-family: inherit;
     font-size: 13.5px;
 
@@ -195,7 +195,7 @@ table {
   grid-column: 1 / -1;
   margin: 0;
   font-size: 12px;
-  color: rgba(242, 246, 252, 0.5);
+  color: rgb(var(--text-rgb) / 0.5);
 }
 
 .stock-row {
@@ -212,7 +212,7 @@ table {
   border-radius: 999px;
   background: rgba(59, 130, 246, 0.18);
   border: 1px solid rgba(96, 165, 250, 0.4);
-  color: #bfdbfe;
+  color: var(--accent-soft);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -221,24 +221,24 @@ table {
   grid-column: 1 / -1;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgb(var(--surface-rgb) / 0.04);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
 
   .preview-title {
     margin: 0 0 6px;
     font-size: 12.5px;
     font-weight: 600;
-    color: rgba(242, 246, 252, 0.8);
+    color: rgb(var(--text-rgb) / 0.8);
   }
 
   .preview-line {
     margin: 2px 0;
     font-size: 12.5px;
-    color: rgba(242, 246, 252, 0.65);
+    color: rgb(var(--text-rgb) / 0.65);
   }
 
   .warn {
-    color: #fca5a5;
+    color: var(--danger-text);
     font-weight: 600;
   }
 }
@@ -256,7 +256,7 @@ table {
   border-radius: 999px;
   background: rgba(96, 165, 250, 0.12);
   border: 1px solid rgba(96, 165, 250, 0.35);
-  color: #bfdbfe;
+  color: var(--accent-soft);
   font-size: 11.5px;
   white-space: nowrap;
 
@@ -306,9 +306,9 @@ td.act .btn-mini + .btn-mini {
 .btn-mini {
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  color: #f2f6fc;
+  border: 1px solid rgb(var(--surface-rgb) / 0.22);
+  background: rgb(var(--surface-rgb) / 0.06);
+  color: var(--text);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -316,13 +316,13 @@ td.act .btn-mini + .btn-mini {
   white-space: nowrap;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: rgb(var(--surface-rgb) / 0.12);
   }
 
   &.btn-danger {
     border-color: rgba(239, 68, 68, 0.45);
     background: rgba(239, 68, 68, 0.12);
-    color: #fca5a5;
+    color: var(--danger-text);
 
     &:hover {
       background: rgba(239, 68, 68, 0.25);
@@ -349,22 +349,22 @@ td.act .btn-mini + .btn-mini {
   grid-column: 1 / -1;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border: 1px dashed rgb(var(--surface-rgb) / 0.25);
   background: transparent;
-  color: rgba(242, 246, 252, 0.85);
+  color: rgb(var(--text-rgb) / 0.85);
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: rgb(var(--surface-rgb) / 0.06);
   }
 }
 
 .confirm-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 10, 20, 0.55);
+  background: rgb(var(--input-rgb) / 0.55);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: flex;
@@ -378,7 +378,7 @@ td.act .btn-mini + .btn-mini {
   width: 100%;
   max-width: 420px;
   background: rgba(16, 32, 56, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--surface-rgb) / 0.12);
   border-radius: 16px;
   padding: 20px;
   backdrop-filter: blur(18px) saturate(150%);
@@ -392,7 +392,7 @@ td.act .btn-mini + .btn-mini {
   p {
     margin: 0 0 16px;
     font-size: 13.5px;
-    color: rgba(242, 246, 252, 0.7);
+    color: rgb(var(--text-rgb) / 0.7);
     line-height: 1.5;
   }
 }

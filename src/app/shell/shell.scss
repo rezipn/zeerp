@@ -1,11 +1,11 @@
 .layout {
   min-height: 100vh;
   background:
-    radial-gradient(900px 500px at 85% -10%, rgba(37, 99, 235, 0.22), transparent 60%),
-    radial-gradient(800px 480px at -10% 110%, rgba(14, 165, 164, 0.16), transparent 60%),
-    linear-gradient(135deg, #0a1628 0%, #0d2137 55%, #102a3d 100%);
+    radial-gradient(900px 500px at 85% -10%, var(--glow-1), transparent 60%),
+    radial-gradient(800px 480px at -10% 110%, var(--glow-2), transparent 60%),
+    linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 55%, var(--bg-3) 100%);
   font-family: 'Poppins', system-ui, sans-serif;
-  color: #f2f6fc;
+  color: var(--text);
 }
 
 .sidebar {
@@ -15,10 +15,10 @@
   display: flex;
   flex-direction: column;
   padding: 22px 16px 16px;
-  background: rgba(13, 27, 48, 0.66);
+  background: var(--sidebar-bg);
   backdrop-filter: blur(20px) saturate(150%);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  border-right: 1px solid rgb(var(--surface-rgb) / 0.09);
   z-index: 40;
   transition: transform 0.28s ease;
 }
@@ -43,7 +43,7 @@
   span {
     display: block;
     font-size: 10.5px;
-    color: rgba(242, 246, 252, 0.55);
+    color: rgb(var(--text-rgb) / 0.55);
   }
 }
 
@@ -61,7 +61,7 @@ nav {
   gap: 10px;
   padding: 9px 12px;
   border-radius: 11px;
-  color: rgba(242, 246, 252, 0.82);
+  color: rgb(var(--text-rgb) / 0.82);
   font-size: 14px;
   text-decoration: none;
 
@@ -69,7 +69,7 @@ nav {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.35);
+    background: rgb(var(--surface-rgb) / 0.35);
     flex: none;
   }
 
@@ -83,13 +83,13 @@ nav {
   }
 
   &.soon {
-    color: rgba(242, 246, 252, 0.5);
+    color: rgb(var(--text-rgb) / 0.5);
     cursor: default;
   }
 }
 
 a.nav-item:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgb(var(--surface-rgb) / 0.07);
 }
 
 .group-head {
@@ -101,7 +101,7 @@ a.nav-item:hover {
   background: none;
   border: none;
   cursor: pointer;
-  color: rgba(242, 246, 252, 0.5);
+  color: rgb(var(--text-rgb) / 0.5);
   font-family: inherit;
   font-size: 11.5px;
   letter-spacing: 0.12em;
@@ -141,8 +141,8 @@ a.nav-item:hover {
   margin-top: 14px;
   padding: 12px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgb(var(--surface-rgb) / 0.06);
+  border: 1px solid rgb(var(--surface-rgb) / 0.09);
 
   .avatar {
     width: 36px;
@@ -172,7 +172,7 @@ a.nav-item:hover {
     background: none;
     border: none;
     padding: 0;
-    color: #93c5fd;
+    color: var(--accent-text);
     font-family: inherit;
     font-size: 12.5px;
     cursor: pointer;
@@ -217,10 +217,10 @@ a.nav-item:hover {
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    background: rgba(13, 27, 48, 0.66);
+    background: var(--sidebar-bg);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    border-bottom: 1px solid rgb(var(--surface-rgb) / 0.09);
     position: sticky;
     top: 0;
     z-index: 30;
@@ -228,7 +228,7 @@ a.nav-item:hover {
     .burger {
       background: none;
       border: none;
-      color: #f2f6fc;
+      color: var(--text);
       font-size: 20px;
       cursor: pointer;
       padding: 4px;
@@ -240,7 +240,7 @@ a.nav-item:hover {
     position: fixed;
     inset: 0;
     z-index: 35;
-    background: rgba(4, 10, 20, 0.55);
+    background: rgb(var(--input-rgb) / 0.55);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.25s ease;
@@ -264,9 +264,9 @@ a.nav-item:hover {
   margin: 14px 0 6px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(242, 246, 252, 0.55);
+  border: 1px solid rgb(var(--surface-rgb) / 0.12);
+  background: rgb(var(--surface-rgb) / 0.05);
+  color: rgb(var(--text-rgb) / 0.55);
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -275,7 +275,7 @@ a.nav-item:hover {
     transform 0.15s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.09);
+    background: rgb(var(--surface-rgb) / 0.09);
   }
 
   &:active {
@@ -285,17 +285,17 @@ a.nav-item:hover {
   kbd {
     padding: 2px 7px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgb(var(--surface-rgb) / 0.1);
+    border: 1px solid rgb(var(--surface-rgb) / 0.14);
     font-family: inherit;
     font-size: 11px;
-    color: rgba(242, 246, 252, 0.7);
+    color: rgb(var(--text-rgb) / 0.7);
   }
 }
 
 .sidebar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgb(var(--surface-rgb) / 0.18) transparent;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -306,12 +306,12 @@ a.nav-item:hover {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.18);
+    background: rgb(var(--surface-rgb) / 0.18);
     border-radius: 999px;
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.32);
+    background: rgb(var(--surface-rgb) / 0.32);
   }
 }
 
@@ -319,12 +319,12 @@ a.nav-item:hover {
   padding: 18px 16px 26px;
   text-align: center;
   font-size: 12.5px;
-  color: rgba(242, 246, 252, 0.4);
+  color: rgb(var(--text-rgb) / 0.4);
 }
 
 .user-role {
   font-size: 11px;
-  color: rgba(242, 246, 252, 0.55);
+  color: rgb(var(--text-rgb) / 0.55);
   text-transform: capitalize;
 }
 
@@ -378,5 +378,22 @@ a.nav-item:hover {
   .btn-remove,
   .btn-mini {
     display: inline-flex !important;
+  }
+}
+
+.theme-toggle {
+  margin: 0 2px 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.12);
+  background: rgb(var(--surface-rgb) / 0.05);
+  color: rgb(var(--text-rgb) / 0.8);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: rgb(var(--surface-rgb) / 0.1);
   }
 }

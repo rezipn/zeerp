@@ -4,6 +4,7 @@ import { Loader } from '../loader/loader';
 import { ProfileService } from '../profile.service';
 import { animate, stagger } from 'animejs';
 import * as echarts from 'echarts';
+import { ThemeService } from '../theme.service';
 
 interface OrderRef {
   id: string;
@@ -75,6 +76,7 @@ export class Dashboard implements OnInit {
   shipments = signal<BatchRef[]>([]);
   loading = signal(true);
   errorMsg = signal('');
+  private themeService = inject(ThemeService);
 
   periode = signal<Periode>('1b');
 
@@ -101,6 +103,7 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
     }
     return d;
   });
+  
 
   periodeLabel = computed(() => {
     const map: Record<Periode, string> = {
@@ -404,8 +407,9 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
     for (const c of this.charts) c.dispose();
     this.charts = [];
 
-    const textColor = 'rgba(242, 246, 252, 0.75)';
-    const axisColor = 'rgba(255, 255, 255, 0.12)';
+    const dark = this.themeService.theme() === 'dark';
+const textColor = dark ? 'rgba(242, 246, 252, 0.75)' : 'rgba(15, 23, 42, 0.75)';
+const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
 
     const statusEl = document.getElementById('chart-status');
     if (statusEl) {
@@ -420,7 +424,7 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
             type: 'pie',
             radius: ['45%', '70%'],
             center: ['50%', '44%'],
-            itemStyle: { borderColor: 'rgba(10, 22, 40, 0.9)', borderWidth: 2, borderRadius: 6 },
+            itemStyle: { borderColor: dark ? 'rgba(10, 22, 40, 0.9)' : 'rgba(255, 255, 255, 0.9)', borderWidth: 2, borderRadius: 6 },
             label: { color: textColor, formatter: '{b}: {c}' },
             data: this.orderPerStatus().map((d) => ({
               ...d,

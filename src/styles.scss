@@ -177,3 +177,42 @@ html.lenis body {
 .lenis.lenis-stopped {
   overflow: hidden;
 }
+
+/* ===== Tema terang/gelap ===== */
+:root {
+  --text: #f2f6fc;
+  --text-rgb: 242 246 252;
+  --surface-rgb: 255 255 255;
+  --panel-rgb: 10 22 40;
+  --input-rgb: 4 10 20;
+  --accent-text: #93c5fd;
+  --accent-soft: #bfdbfe;
+  --danger-text: #fca5a5;
+  --danger-soft: #fecaca;
+  --bg-1: #0a1628;
+  --bg-2: #0d2137;
+  --bg-3: #102a3d;
+  --sidebar-bg: rgba(13, 27, 48, 0.66);
+  --glow-1: rgba(37, 99, 235, 0.22);
+  --glow-2: rgba(14, 165, 164, 0.16);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --text: #0f172a;
+  --text-rgb: 15 23 42;
+  --surface-rgb: 15 23 42;
+  --panel-rgb: 255 255 255;
+  --input-rgb: 255 255 255;
+  --accent-text: #2563eb;
+  --accent-soft: #1d4ed8;
+  --danger-text: #b91c1c;
+  --danger-soft: #991b1b;
+  --bg-1: #eef2f7;
+  --bg-2: #e3ebf5;
+  --bg-3: #dbe7f3;
+  --sidebar-bg: rgba(255, 255, 255, 0.72);
+  --glow-1: rgba(59, 130, 246, 0.14);
+  --glow-2: rgba(20, 184, 166, 0.12);
+  color-scheme: light;
+}

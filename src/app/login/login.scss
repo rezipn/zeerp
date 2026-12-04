@@ -3,7 +3,7 @@
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #0a1628 0%, #0d2137 45%, #123a4d 100%);
+  background: linear-gradient(135deg, var(--bg-1) 0%, var(--bg-2) 45%, var(--bg-3) 100%);
   background-size: 220% 220%;
   animation: gradientShift 8s ease-in-out infinite alternate;
   overflow: hidden;
@@ -87,14 +87,14 @@
   width: min(780px, 94vw);
   display: flex;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--surface-rgb) / 0.08);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--surface-rgb) / 0.18);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 1px 0 rgb(var(--surface-rgb) / 0.25),
     0 24px 60px rgba(0, 0, 0, 0.45);
-  color: #f2f6fc;
+  color: var(--text);
   overflow: hidden;
 }
 
@@ -103,7 +103,7 @@
   display: grid;
   place-items: center;
   padding: 24px 12px;
-  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.1), transparent 65%);
+  background: radial-gradient(circle at 50% 30%, rgb(var(--surface-rgb) / 0.1), transparent 65%);
 
   svg {
     width: 100%;
@@ -198,7 +198,7 @@
 
   .subtitle {
     margin: -8px 0 4px;
-    color: rgba(242, 246, 252, 0.7);
+    color: rgb(var(--text-rgb) / 0.7);
     font-size: 14px;
   }
 
@@ -207,26 +207,26 @@
     flex-direction: column;
     gap: 6px;
     font-size: 13px;
-    color: rgba(242, 246, 252, 0.85);
+    color: rgb(var(--text-rgb) / 0.85);
   }
 
   input {
     padding: 12px 14px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgb(var(--surface-rgb) / 0.2);
+    background: rgb(var(--surface-rgb) / 0.07);
     color: #fff;
     font-size: 14px;
     outline: none;
     width: 100%;
 
     &::placeholder {
-      color: rgba(242, 246, 252, 0.4);
+      color: rgb(var(--text-rgb) / 0.4);
     }
 
     &:focus {
-      border-color: rgba(255, 255, 255, 0.45);
-      background: rgba(255, 255, 255, 0.12);
+      border-color: rgb(var(--surface-rgb) / 0.45);
+      background: rgb(var(--surface-rgb) / 0.12);
     }
   }
 
@@ -258,7 +258,7 @@
     border-radius: 10px;
     background: rgba(248, 113, 113, 0.15);
     border: 1px solid rgba(248, 113, 113, 0.35);
-    color: #fecaca;
+    color: var(--danger-soft);
     font-size: 13px;
   }
 
