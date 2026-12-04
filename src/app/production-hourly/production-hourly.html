@@ -1,0 +1,257 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Produksi Per Jam</h1>
+      <p>Monitoring output sewing per line per jam — EFF terhitung otomatis dari SMV. Tutup Hari memposting total ke produksi order (panel terpotong, hasil masuk WIP untuk QC).</p>
+    </div>
+    <div class="head-actions">
+      <input type="date" class="date-input" [value]="fTanggal()" (change)="onDateChange($any($event.target).value)" />
+      @if (canWrite()) {
+        <button type="button" class="btn-primary" (click)="toggleForm()">
+          {{ showForm() ? 'Tutup' : '+ Baris Baru' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (errorMsg()) {
+    <div class="alert">{{ errorMsg() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loader />
+  } @else {
+    @if (showForm() && canWrite()) {
+      <section class="panel hourly-form-panel">
+        <h2>Baris Baru — {{ fTanggal() }}</h2>
+        <div class="form-grid form-grid-3">
+          <label>
+            Line
+            <select (change)="nLineId.set($any($event.target).value)">
+              <option value="" [selected]="!nLineId()">Pilih line…</option>
+              @for (l of lines(); track l.id) {
+                <option [value]="l.id" [selected]="l.id === nLineId()">Line {{ l.nama }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Style
+            <select (change)="onStyleChange($any($event.target).value)">
+              <option value="" [selected]="!nStyleId()">Pilih style…</option>
+              @for (s of styles(); track s.id) {
+                <option [value]="s.id" [selected]="s.id === nStyleId()">{{ s.kode }} {{ s.nama }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Order
+            <select (change)="nOrderId.set($any($event.target).value)">
+              <option value="" [selected]="!nOrderId()">Tanpa order (monitoring saja)</option>
+              @for (o of ordersOfStyle(); track o.id) {
+                <option [value]="o.id" [selected]="o.id === nOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            MP (operator)
+            <input type="text" inputmode="decimal" placeholder="0" [value]="nMp()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nMp.set($any($event.target).value); refreshAutoTarget()" />
+          </label>
+          <label>
+            Jam Kerja
+            <input type="text" inputmode="decimal" placeholder="8" [value]="nJamKerja()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nJamKerja.set($any($event.target).value); refreshAutoTarget()" />
+          </label>
+          <label>
+            Eff Target (%)
+            <input type="text" inputmode="decimal" placeholder="80" [value]="nEffTarget()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nEffTarget.set($any($event.target).value); refreshAutoTarget()" />
+          </label>
+          <label>
+            Target per Hari (pcs)
+            <input type="text" inputmode="decimal" placeholder="otomatis dari rumus" [value]="nTargetPerDay()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nTargetPerDay.set($any($event.target).value)" />
+          </label>
+          <label>
+            SMV Style
+            <input type="text" disabled [value]="nStyleId() ? formatNum(smvOfStyle(nStyleId())) : '-'" />
+          </label>
+          <button type="button" class="btn-primary" (click)="addRow()" [disabled]="!nLineId() || !nStyleId() || !nMp().trim() || saving()">
+            Tambah Baris
+          </button>
+        </div>
+        <p class="hint">Target per Hari terisi otomatis dari rumus MP × jam kerja × 60 × eff ÷ SMV — tetap bisa kamu ubah manual sebelum disimpan.</p>
+      </section>
+    }
+
+    <section class="panel">
+      @if (dailyRows().length === 0) {
+        <p class="muted">Belum ada baris untuk tanggal ini. Tambahkan lewat tombol "+ Baris Baru".</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="hourly-table">
+            <thead>
+              <tr>
+                <th>Line</th>
+                <th>Style</th>
+                <th>Order</th>
+                <th>SMV</th>
+                <th>MP</th>
+                <th>Jam Kerja</th>
+                <th>Target/Hari</th>
+                <th>Target/Jam</th>
+                @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
+                  <th>{{ j }}</th>
+                }
+                <th>Total</th>
+                <th>Balance</th>
+                <th>EFF</th>
+                <th>Remarks</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of dailyRows(); track row.id) {
+                <tr [class.closed]="row.status === 'tutup'">
+                  <td class="kode-cell">{{ row.lines?.nama }}</td>
+                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <select class="cell-select" (change)="saveDailyField(row, 'order_id', $any($event.target).value)">
+                        <option value="" [selected]="!row.order_id">—</option>
+                        @for (o of orders(); track o.id) {
+                          @if (o.style_id === row.style_id) {
+                            <option [value]="o.id" [selected]="o.id === row.order_id">{{ o.no_order }}</option>
+                          }
+                        }
+                      </select>
+                    } @else {
+                      {{ row.orders?.no_order ?? '-' }}
+                    }
+                  </td>
+                  <td>{{ formatNum(row.smv_snapshot) }}</td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.mp)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'mp', $any($event.target).value)" />
+                    } @else {
+                      {{ formatNum(row.mp) }}
+                    }
+                  </td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.jam_kerja)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'jam_kerja', $any($event.target).value)" />
+                    } @else {
+                      {{ formatNum(row.jam_kerja) }}
+                    }
+                  </td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(targetOf(row))" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'target_per_day', $any($event.target).value)" />
+                    } @else {
+                      {{ formatNum(targetOf(row)) }}
+                    }
+                  </td>
+                  <td>{{ targetPerJam(row) ? formatNum(targetPerJam(row)) : '-' }}</td>
+                  @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
+                    <td>
+                      @if (row.status === 'draft' && canWrite()) {
+                        <input class="cell-input jam" type="text" inputmode="decimal" placeholder="0" [value]="hourlyOf(row.id)[j-1] ? formatNum(hourlyOf(row.id)[j-1]) : ''" (focus)="$any($event.target).select()" (change)="saveHourly(row, j, $any($event.target).value)" />
+                      } @else {
+                        {{ hourlyOf(row.id)[j-1] ? formatNum(hourlyOf(row.id)[j-1]) : '-' }}
+                      }
+                    </td>
+                  }
+                  <td><strong>{{ formatNum(totalOf(row)) }}</strong></td>
+                  <td [class.neg]="totalOf(row) - targetOf(row) < 0">{{ formatNum(totalOf(row) - targetOf(row)) }}</td>
+                  <td><strong>{{ formatPct(effOf(row)) }}</strong></td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input remarks" type="text" placeholder="catatan…" [value]="row.remarks ?? ''" (change)="saveDailyField(row, 'remarks', $any($event.target).value)" />
+                    } @else {
+                      {{ row.remarks ?? '-' }}
+                    }
+                  </td>
+                  <td><span class="badge" [class.badge-closed]="row.status === 'tutup'">{{ row.status === 'tutup' ? 'Tutup' : 'Draft' }}</span></td>
+                  <td class="act">
+                    <div class="act-btns">
+                      @if (row.status === 'draft' && canWrite()) {
+                        <button type="button" class="btn-mini" (click)="askClose(row)" [disabled]="!row.order_id" [title]="row.order_id ? 'Posting total ke produksi order' : 'Pilih order dulu'">Tutup Hari</button>
+                      }
+                      @if (row.status === 'tutup' && isAdmin()) {
+                        <button type="button" class="btn-mini" (click)="askReopen(row)">Buka Kembali</button>
+                      }
+                      @if (row.status === 'draft' && isAdmin()) {
+                        <button type="button" class="btn-mini btn-danger" (click)="askDelete(row)">Hapus</button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="total-row">
+                <td colspan="8">TOTAL</td>
+                @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
+                  <td></td>
+                }
+                <td><strong>{{ formatNum(grandTotal()) }}</strong></td>
+                <td>{{ formatNum(grandBalance()) }}</td>
+                <td><strong>{{ formatPct(grandEff()) }}</strong></td>
+                <td colspan="3"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="hint">Isi output per jam lalu pindah kolom — tersimpan otomatis. EFF = SMV × total ÷ (MP × jam kerja × 60). Tutup Hari memposting total sebagai qty produksi order: panel & aksesoris terpotong sebatas stok, hasil masuk WIP dan langsung bisa diambil Finishing & QC.</p>
+      }
+    </section>
+  }
+
+  @if (rowToClose(); as r) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Tutup Hari — Line {{ r.lines?.nama }}?</h3>
+        <p>
+          Total <strong>{{ formatNum(totalOf(r)) }} pcs</strong> ({{ r.styles?.kode }} {{ r.styles?.nama }}) akan diposting sebagai produksi order {{ r.orders?.no_order }}.
+          Panel per bagian dan aksesoris terpotong sebatas stok, hasil masuk WIP untuk Finishing & QC.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="rowToClose.set(null)">Batal</button>
+          <button type="button" class="btn-primary" (click)="confirmClose()" [disabled]="busy()">
+            {{ busy() ? 'Memposting…' : 'Ya, Tutup Hari' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (rowToReopen(); as r) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Buka Kembali — Line {{ r.lines?.nama }}?</h3>
+        <p>
+          Posting produksi {{ formatNum(totalOf(r)) }} pcs untuk order {{ r.orders?.no_order }} akan ditarik:
+          panel dan aksesoris dikembalikan, WIP dari hari ini ditarik. Baris kembali menjadi Draft dan bisa direvisi.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="rowToReopen.set(null)">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmReopen()" [disabled]="busy()">
+            {{ busy() ? 'Menarik…' : 'Ya, Buka Kembali' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (rowToDelete(); as r) {
+    <div class="confirm-backdrop">
+      <div class="confirm-box">
+        <h3>Hapus Baris — Line {{ r.lines?.nama }}?</h3>
+        <p>Baris {{ r.styles?.kode }} {{ r.styles?.nama }} tanggal {{ r.tanggal }} beserta output per jamnya akan dihapus.</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn-mini" (click)="rowToDelete.set(null)">Batal</button>
+          <button type="button" class="btn-danger-solid" (click)="confirmDelete()" [disabled]="busy()">
+            {{ busy() ? 'Menghapus…' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

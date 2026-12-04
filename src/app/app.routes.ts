@@ -19,6 +19,7 @@ import { Smv } from './smv/smv';
 import { Invoices } from './invoices/invoices';
 import { Panduan } from './panduan/panduan';
 import { Traceability } from './traceability/traceability';
+import { ProductionHourly } from './production-hourly/production-hourly';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -72,6 +73,11 @@ export const routes: Routes = [
         component: Production,
         canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'produksi'])],
       },
+      {
+  path: 'operasional/produksi-per-jam',
+  component: ProductionHourly,
+  canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'produksi', 'qc'])],
+},
       {
         path: 'operasional/finishing-qc',
         component: FinishingQc,

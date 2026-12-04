@@ -116,6 +116,13 @@ export class CommandPalette implements OnInit {
       roles: ['admin', 'manager', 'merchandiser', 'produksi'],
     },
     {
+  label: 'Produksi Per Jam',
+  route: '/operasional/produksi-per-jam',
+  group: 'Operasional',
+  keywords: 'produksi per jam hourly output line sewing eff efisiensi monitoring',
+  roles: ['admin', 'manager', 'merchandiser', 'produksi', 'qc'],
+},
+    {
       label: 'Finishing & QC',
       route: '/operasional/finishing-qc',
       group: 'Operasional',

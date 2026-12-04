@@ -85,15 +85,12 @@
           @if (previewParts(); as pp) {
             <div class="preview-box">
               <p class="preview-title">
-                Panel yang akan terpotong (qty bebas, potongan sebatas stok tiap bagian):
+                Panel yang akan terpotong:
                 @if (editingId()) { — termasuk potongan produksi ini yang dikembalikan }
               </p>
               @for (p of pp; track p.bagian) {
                 <p class="preview-line">
                   {{ p.bagian }} — stok <strong>{{ formatNum(p.tersedia) }} pcs</strong>, terpotong <strong>{{ formatNum(p.terpotong) }} pcs</strong>
-                  @if (p.terpotong < (parseNum(fQty()) ?? 0)) {
-                    <span class="warn">stok bagian ini kurang, terpotong sebatas stok</span>
-                  }
                 </p>
               }
             </div>
@@ -105,9 +102,6 @@
                 <p class="preview-line">
                   {{ acc.kode }} {{ acc.nama }} — {{ formatNum(acc.perPcs) }} {{ acc.satuan }}/pcs × qty = {{ formatNum(acc.total) }} {{ acc.satuan }},
                   terpotong <strong>{{ formatNum(acc.terpotong) }} {{ acc.satuan }}</strong> (stok: {{ formatNum(acc.stok) }})
-                  @if (acc.total > acc.stok) {
-                    <span class="warn">stok kurang, terpotong sebatas stok</span>
-                  }
                 </p>
               }
             </div>

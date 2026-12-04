@@ -129,6 +129,15 @@
                 ><span class="dot"></span> Produksi</a
               >
             }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi', 'qc'])) {
+  <a
+    class="nav-item"
+    routerLink="/operasional/produksi-per-jam"
+    routerLinkActive="active"
+    (click)="closeSidebar()"
+    ><span class="dot"></span> Produksi Per Jam</a
+  >
+}
             @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'qc'])) {
               <a
                 class="nav-item"
