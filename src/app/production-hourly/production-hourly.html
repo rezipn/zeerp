@@ -69,8 +69,8 @@
             <input type="text" inputmode="decimal" placeholder="otomatis dari rumus" [value]="nTargetPerDay()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nTargetPerDay.set($any($event.target).value)" />
           </label>
           <label>
-            SMV Style
-            <input type="text" disabled [value]="nStyleId() ? formatNum(smvOfStyle(nStyleId())) : '-'" />
+            SMV (manual)
+            <input type="text" inputmode="decimal" placeholder="0" [value]="nSmv()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); nSmv.set($any($event.target).value); refreshAutoTarget()" />
           </label>
           <button type="button" class="btn-primary" (click)="addRow()" [disabled]="!nLineId() || !nStyleId() || !nMp().trim() || saving()">
             Tambah Baris
@@ -93,14 +93,18 @@
                 <th>Order</th>
                 <th>SMV</th>
                 <th>MP</th>
+                <th>Minutes</th>
+                <th>Per Day</th>
+                <th>Per Jam</th>
                 <th>Jam Kerja</th>
-                <th>Target/Hari</th>
-                <th>Target/Jam</th>
+                <th>Eff Target</th>
                 @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
                   <th>{{ j }}</th>
                 }
                 <th>Total</th>
                 <th>Balance</th>
+                <th>Menit Hasil</th>
+                <th>Balance Menit</th>
                 <th>EFF</th>
                 <th>Remarks</th>
                 <th>Status</th>
@@ -126,7 +130,13 @@
                       {{ row.orders?.no_order ?? '-' }}
                     }
                   </td>
-                  <td>{{ formatNum(row.smv_snapshot) }}</td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.smv_snapshot)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'smv_snapshot', $any($event.target).value)" />
+                    } @else {
+                      {{ formatNum(row.smv_snapshot) }}
+                    }
+                  </td>
                   <td>
                     @if (row.status === 'draft' && canWrite()) {
                       <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.mp)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'mp', $any($event.target).value)" />
@@ -134,13 +144,7 @@
                       {{ formatNum(row.mp) }}
                     }
                   </td>
-                  <td>
-                    @if (row.status === 'draft' && canWrite()) {
-                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.jam_kerja)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'jam_kerja', $any($event.target).value)" />
-                    } @else {
-                      {{ formatNum(row.jam_kerja) }}
-                    }
-                  </td>
+                  <td>{{ formatNum(minutesOf(row)) }}</td>
                   <td>
                     @if (row.status === 'draft' && canWrite()) {
                       <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(targetOf(row))" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'target_per_day', $any($event.target).value)" />
@@ -149,6 +153,14 @@
                     }
                   </td>
                   <td>{{ targetPerJam(row) ? formatNum(targetPerJam(row)) : '-' }}</td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" inputmode="decimal" [value]="formatNum(row.jam_kerja)" (focus)="$any($event.target).select()" (change)="saveDailyField(row, 'jam_kerja', $any($event.target).value)" />
+                    } @else {
+                      {{ formatNum(row.jam_kerja) }}
+                    }
+                  </td>
+                  <td>{{ formatPct(effTargetOf(row)) }}</td>
                   @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
                     <td>
                       @if (row.status === 'draft' && canWrite()) {
@@ -160,6 +172,8 @@
                   }
                   <td><strong>{{ formatNum(totalOf(row)) }}</strong></td>
                   <td [class.neg]="totalOf(row) - targetOf(row) < 0">{{ formatNum(totalOf(row) - targetOf(row)) }}</td>
+                  <td>{{ formatNum(producedMinutesOf(row)) }}</td>
+                  <td [class.neg]="producedMinutesOf(row) - minutesOf(row) < 0">{{ formatNum(producedMinutesOf(row) - minutesOf(row)) }}</td>
                   <td><strong>{{ formatPct(effOf(row)) }}</strong></td>
                   <td>
                     @if (row.status === 'draft' && canWrite()) {
@@ -187,12 +201,14 @@
             </tbody>
             <tfoot>
               <tr class="total-row">
-                <td colspan="8">TOTAL</td>
+                <td colspan="10">TOTAL</td>
                 @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
                   <td></td>
                 }
                 <td><strong>{{ formatNum(grandTotal()) }}</strong></td>
                 <td>{{ formatNum(grandBalance()) }}</td>
+                <td></td>
+                <td></td>
                 <td><strong>{{ formatPct(grandEff()) }}</strong></td>
                 <td colspan="3"></td>
               </tr>

@@ -107,6 +107,7 @@ export class ProductionHourly implements OnInit {
   nJamKerja = signal('8');
   nEffTarget = signal('80');
   nTargetPerDay = signal('');
+  nSmv = signal('');
 
   rowToClose = signal<DailyRow | null>(null);
   rowToReopen = signal<DailyRow | null>(null);
@@ -130,8 +131,9 @@ export class ProductionHourly implements OnInit {
   }
 
   // Target per hari dari rumus: MP x jam kerja x 60 x eff% / SMV
+  // SMV diinput manual (keputusan IE 2026-12-04); Master SMV hanya untuk isian awal.
   autoTarget = computed(() => {
-    const smv = this.smvOfStyle(this.nStyleId());
+    const smv = this.parseNum(this.nSmv()) ?? this.smvOfStyle(this.nStyleId());
     const mp = this.parseNum(this.nMp()) ?? 0;
     const jam = this.parseNum(this.nJamKerja()) ?? 0;
     const eff = this.parseNum(this.nEffTarget()) ?? 0;
@@ -164,10 +166,24 @@ export class ProductionHourly implements OnInit {
     );
   }
 
+  // Minutes (target) = SMV x Target per Day — sama seperti kolom MINUTES di Excel
+  minutesOf(row: DailyRow): number {
+    return Number(row.smv_snapshot ?? 0) * this.targetOf(row);
+  }
+
   targetPerJam(row: DailyRow): number {
     const jam = Number(row.jam_kerja);
     return jam ? this.targetOf(row) / jam : 0;
   }
+  // Menit yang dihasilkan = total output per jam x SMV (kolom TOTAL menit di Excel)
+producedMinutesOf(row: DailyRow): number {
+  return Number(row.smv_snapshot ?? 0) * this.totalOf(row);
+}   
+  // Eff Target (kolom EFF di TARGET Excel) = Minutes / (MP x jam kerja x 60) — selalu rumus
+effTargetOf(row: DailyRow): number {
+  const denom = Number(row.mp) * Number(row.jam_kerja) * 60;
+  return denom ? this.minutesOf(row) / denom : 0;
+}
 
   effOf(row: DailyRow): number {
     const denom = Number(row.mp) * Number(row.jam_kerja) * 60;
@@ -291,6 +307,8 @@ export class ProductionHourly implements OnInit {
     this.nStyleId.set(styleId);
     const first = this.orders().find((o) => o.style_id === styleId);
     this.nOrderId.set(first?.id ?? '');
+    const masterSmv = this.smvOfStyle(styleId);
+    this.nSmv.set(masterSmv ? this.formatNum(masterSmv) : '');
     const auto = this.autoTarget();
     if (auto !== null) this.nTargetPerDay.set(this.formatNum(auto));
   }
@@ -317,7 +335,7 @@ export class ProductionHourly implements OnInit {
       jam_kerja: jam,
       eff_target: eff,
       target_per_day: target,
-      smv_snapshot: this.smvOfStyle(this.nStyleId()) || null,
+      smv_snapshot: this.parseNum(this.nSmv()) ?? (this.smvOfStyle(this.nStyleId()) || null),
       status: 'draft',
     });
     this.saving.set(false);

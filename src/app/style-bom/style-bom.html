@@ -2,7 +2,7 @@
   <header class="page-head">
     <div>
       <h1>Style &amp; BOM</h1>
-      <p>Master style dan resep bahan per pcs.</p>
+      <p>Master barang jadi dan resep bahan per pcs.</p>
     </div>
   </header>
 
@@ -15,7 +15,7 @@
   } @else {
     <div class="grid">
       <section class="panel styles-panel">
-        <h2>Daftar Style</h2>
+        <h2>Daftar Barang Jadi</h2>
         @for (style of styles(); track style.id) {
           <button
             type="button"
@@ -31,7 +31,7 @@
           </button>
         }
         <button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
-          {{ showStyleForm() ? 'Tutup' : '+ Style Baru' }}
+          {{ showStyleForm() ? 'Tutup' : '+ Barang Jadi Baru' }}
         </button>
         @if (showStyleForm()) {
           <div class="form-grid">
@@ -40,7 +40,7 @@
               <input type="text" placeholder="cth: JMP-002" [value]="fStyleKode()" (input)="fStyleKode.set($any($event.target).value)" />
             </label>
             <label>
-              Nama Style
+              Nama Barang Jadi
               <input type="text" placeholder="cth: Crewneck Fleece" [value]="fStyleNama()" (input)="fStyleNama.set($any($event.target).value)" />
             </label>
             <label>
