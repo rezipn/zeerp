@@ -54,7 +54,9 @@
                       (change)="onRoleChange(p, $event)"
                     >
                       @for (r of roles; track r.value) {
-                        <option [value]="r.value">{{ r.label }}</option>
+                        <option [value]="r.value" [selected]="r.value === p.role">
+                          {{ r.label }}
+                        </option>
                       }
                     </select>
                   </td>
@@ -65,8 +67,8 @@
           </table>
         </div>
         <p class="hint">
-          Role akunmu sendiri tidak bisa diubah dari sini (pengaman agar tidak terkunci).
-          User baru otomatis menjadi Viewer — naikkan role-nya dari halaman ini.
+          Role akunmu sendiri tidak bisa diubah dari sini (pengaman agar tidak terkunci). User baru
+          otomatis menjadi Viewer — naikkan role-nya dari halaman ini.
         </p>
       }
     </section>
