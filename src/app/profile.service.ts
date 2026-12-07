@@ -5,6 +5,7 @@ export type Role =
   | 'admin'
   | 'manager'
   | 'merchandiser'
+  | 'ppic'
   | 'warehouse'
   | 'fg'
   | 'cutting'
@@ -17,8 +18,15 @@ export class ProfileService {
   role = signal<Role | null>(null);
   loaded = signal(false);
 
+  // PPIC read-only seperti merchandiser, kecuali tulis di Order/Style + Tugas.
+  // Pengecualian tulis Order diatur di orders.html via canAccess (bukan di sini),
+  // dan tombol tulis disembunyikan global oleh CSS .readonly-mode di shell.scss.
   isReadOnly = computed(
-    () => this.role() === 'manager' || this.role() === 'merchandiser' || this.role() === 'viewer',
+    () =>
+      this.role() === 'manager' ||
+      this.role() === 'merchandiser' ||
+      this.role() === 'ppic' ||
+      this.role() === 'viewer',
   );
 
   async loadRole(): Promise<Role | null> {

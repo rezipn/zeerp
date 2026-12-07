@@ -2,12 +2,13 @@ import { AfterViewInit, Component, HostListener, OnInit, inject, signal } from '
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { supabase } from '../supabase';
 import { CommandPalette } from '../command-palette/command-palette';
+import { Notifications } from '../notifications/notifications';
 import { ProfileService } from '../profile.service';
 import { AnimationService } from '../animation.service';
 import { ThemeService } from '../theme.service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommandPalette],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommandPalette, Notifications],
   selector: 'app-shell',
   styleUrl: './shell.scss',
   templateUrl: './shell.html',
@@ -25,44 +26,44 @@ export class Shell implements OnInit, AfterViewInit {
   themeService = inject(ThemeService);
 
   pwOpen = signal(false);
-pwBaru = signal('');
-pwKonfirmasi = signal('');
-pwSaving = signal(false);
-pwError = signal('');
-pwSukses = signal(false);
+  pwBaru = signal('');
+  pwKonfirmasi = signal('');
+  pwSaving = signal(false);
+  pwError = signal('');
+  pwSukses = signal(false);
 
-openPw() {
-  this.pwBaru.set('');
-  this.pwKonfirmasi.set('');
-  this.pwError.set('');
-  this.pwSukses.set(false);
-  this.pwOpen.set(true);
-}
+  openPw() {
+    this.pwBaru.set('');
+    this.pwKonfirmasi.set('');
+    this.pwError.set('');
+    this.pwSukses.set(false);
+    this.pwOpen.set(true);
+  }
 
-async gantiPassword() {
-  this.pwError.set('');
-  const { data } = await supabase.auth.getSession();
-  if (!data.session) {
-    this.pwError.set('Sesi login berakhir. Keluar lalu login lagi, baru ganti password.');
-    return;
+  async gantiPassword() {
+    this.pwError.set('');
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      this.pwError.set('Sesi login berakhir. Keluar lalu login lagi, baru ganti password.');
+      return;
+    }
+    if (this.pwBaru().length < 8) {
+      this.pwError.set('Password minimal 8 karakter.');
+      return;
+    }
+    if (this.pwBaru() !== this.pwKonfirmasi()) {
+      this.pwError.set('Konfirmasi password tidak sama.');
+      return;
+    }
+    this.pwSaving.set(true);
+    const { error } = await supabase.auth.updateUser({ password: this.pwBaru() });
+    this.pwSaving.set(false);
+    if (error) {
+      this.pwError.set('Gagal: ' + error.message);
+      return;
+    }
+    this.pwSukses.set(true);
   }
-  if (this.pwBaru().length < 8) {
-    this.pwError.set('Password minimal 8 karakter.');
-    return;
-  }
-  if (this.pwBaru() !== this.pwKonfirmasi()) {
-    this.pwError.set('Konfirmasi password tidak sama.');
-    return;
-  }
-  this.pwSaving.set(true);
-  const { error } = await supabase.auth.updateUser({ password: this.pwBaru() });
-  this.pwSaving.set(false);
-  if (error) {
-    this.pwError.set('Gagal: ' + error.message);
-    return;
-  }
-  this.pwSukses.set(true);
-}
 
   @HostListener('window:keydown', ['$event'])
   onGlobalKeydown(event: KeyboardEvent) {
@@ -101,4 +102,3 @@ async gantiPassword() {
     this.router.navigate(['/login']);
   }
 }
-

@@ -1,0 +1,177 @@
+// zeerp — Lonceng notifikasi tugas PPIC
+// Dipasang di Shell: baris penuh di sidebar, ikon saja di topbar mobile.
+.notif {
+  position: relative;
+}
+
+.notif-bell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.12);
+  background: rgb(var(--surface-rgb) / 0.05);
+  color: rgb(var(--text-rgb) / 0.85);
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: rgb(var(--surface-rgb) / 0.1);
+  }
+}
+
+.bell-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.5);
+}
+
+.notif.compact .notif-bell {
+  width: auto;
+  padding: 8px 10px;
+}
+
+.notif-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  max-height: 420px;
+  overflow-y: auto;
+  z-index: 60;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.16);
+  background: rgb(var(--panel-rgb) / 0.97);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.notif.compact .notif-panel {
+  left: auto;
+  right: 0;
+}
+
+.notif-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 8px;
+
+  strong {
+    font-size: 13px;
+  }
+}
+
+.notif-read-all {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.notif-empty {
+  margin: 0;
+  padding: 8px 14px 14px;
+  color: rgb(var(--text-rgb) / 0.55);
+  font-size: 13px;
+}
+
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    text-align: left;
+    padding: 9px 10px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(var(--surface-rgb) / 0.1);
+    }
+  }
+}
+
+.notif-order {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.notif-judul {
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.notif-waktu {
+  font-size: 11.5px;
+  color: rgb(var(--text-rgb) / 0.5);
+}
+
+.notif-all {
+  display: block;
+  padding: 10px 14px 12px;
+  border-top: 1px solid rgb(var(--surface-rgb) / 0.09);
+  color: var(--accent-text);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+/* ===== Bagian balasan baru (notif PPIC) ===== */
+.notif-section {
+  margin: 8px 14px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgb(var(--text-rgb) / 0.5);
+}
+
+/* Batasi isi balasan jadi 2 baris di daftar. */
+.notif-judul {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

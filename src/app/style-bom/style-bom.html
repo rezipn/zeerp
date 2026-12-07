@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page style-bom-page">
   <header class="page-head">
     <div>
       <h1>Style &amp; BOM</h1>
@@ -30,9 +30,11 @@
             </span>
           </button>
         }
-        <button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
-          {{ showStyleForm() ? 'Tutup' : '+ Barang Jadi Baru' }}
-        </button>
+        @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+          <button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
+            {{ showStyleForm() ? 'Tutup' : '+ Barang Jadi Baru' }}
+          </button>
+        }
         @if (showStyleForm()) {
           <div class="form-grid">
             <label>
@@ -94,6 +96,7 @@
                           type="text"
                           inputmode="decimal"
                           placeholder="0"
+                          [disabled]="!profile.canAccess(['admin', 'merchandiser', 'ppic'])"
                           [value]="formatNum(item.kebutuhan_per_pcs)"
                           (focus)="$any($event.target).select()"
                           (input)="onKebutuhanInput($event)"
@@ -101,7 +104,9 @@
                         />
                       </td>
                       <td>
-                        <button type="button" class="btn-danger" (click)="removeBomItem(item)" title="Hapus dari BOM">✕</button>
+                        @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+                          <button type="button" class="btn-danger" (click)="removeBomItem(item)" title="Hapus dari BOM">✕</button>
+                        }
                       </td>
                     </tr>
                   }
@@ -110,7 +115,8 @@
             </div>
           }
 
-          <div class="add-row">
+          @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+            <div class="add-row">
             <select
               [value]="newMaterialId()"
               (change)="newMaterialId.set($any($event.target).value)"
@@ -136,11 +142,14 @@
             >
               Tambah
             </button>
-          </div>
+            </div>
+          }
           <p class="hint">Isi kebutuhan per pcs lalu tekan Enter / klik di luar kolom untuk menyimpan.</p>
-          <button type="button" class="btn-ghost" (click)="toggleMaterialForm()">
-            {{ showMaterialForm() ? 'Tutup' : '+ Bahan Baru' }}
-          </button>
+          @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+            <button type="button" class="btn-ghost" (click)="toggleMaterialForm()">
+              {{ showMaterialForm() ? 'Tutup' : '+ Bahan Baru' }}
+            </button>
+          }
           @if (showMaterialForm()) {
             <div class="form-grid form-grid-2 material-form">
               <label>
@@ -238,10 +247,12 @@
                     }
                   </td>
                   <td class="act">
-                    <button type="button" class="btn-mini" (click)="startEditMaterial(m)">Edit</button>
-                    <button type="button" class="btn-mini" (click)="toggleMaterialAktif(m)">
-                      {{ m.aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                    </button>
+                    @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+                      <button type="button" class="btn-mini" (click)="startEditMaterial(m)">Edit</button>
+                      <button type="button" class="btn-mini" (click)="toggleMaterialAktif(m)">
+                        {{ m.aktif ? 'Nonaktifkan' : 'Aktifkan' }}
+                      </button>
+                    }
                   </td>
                 </tr>
               }

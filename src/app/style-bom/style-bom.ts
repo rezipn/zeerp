@@ -1,6 +1,7 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
+import { ProfileService } from '../profile.service';
 import { animate } from 'animejs';
 
 interface Style {
@@ -41,6 +42,11 @@ interface BomItem {
   templateUrl: './style-bom.html',
 })
 export class StyleBom implements OnInit {
+  // Untuk gate tombol tulis: hanya admin, merchandiser, ppic (PPIC menulis
+  // Order & Style; manager/viewer read-only). Sebelumnya tombol tulis tidak
+  // di-gate dan ikut tersembunyi CSS readonly-mode untuk merchandiser.
+  profile = inject(ProfileService);
+
   styles = signal<Style[]>([]);
   materials = signal<Material[]>([]);
   bomItems = signal<BomItem[]>([]);

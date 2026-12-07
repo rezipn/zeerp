@@ -4,7 +4,7 @@
       <h1>Order &amp; Style</h1>
       <p>Order buyer yang menjadi jangkar seluruh alur produksi.</p>
     </div>
-    @if (profile.canAccess(['admin', 'merchandiser'])) {
+    @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
       <button type="button" class="btn-primary" (click)="toggleForm()">
         {{ showForm() ? 'Tutup' : '+ Order Baru' }}
       </button>
@@ -18,7 +18,7 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    @if (showForm() && profile.canAccess(['admin', 'merchandiser'])) {
+    @if (showForm() && profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
       <section class="panel order-form-panel">
         <h2>{{ editingId() ? 'Edit Order' : 'Order Baru' }}</h2>
         <div class="form-grid form-grid-2">
@@ -118,7 +118,7 @@
                   <td>{{ formatDate(o.target_selesai) }}</td>
                   <td><span class="badge">{{ o.status }}</span></td>
                   <td class="act">
-                    @if (profile.canAccess(['admin', 'merchandiser'])) {
+                    @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
                       <div class="act-btns">
                         <button type="button" class="btn-mini" (click)="startEdit(o)">Edit</button>
                         <button type="button" class="btn-mini btn-danger" (click)="askDelete(o)">Hapus</button>

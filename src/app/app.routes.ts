@@ -20,6 +20,8 @@ import { Invoices } from './invoices/invoices';
 import { Panduan } from './panduan/panduan';
 import { Traceability } from './traceability/traceability';
 import { ProductionHourly } from './production-hourly/production-hourly';
+import { OrderTasks } from './order-tasks/order-tasks';
+import { ProductionDashboard } from './production-dashboard/production-dashboard';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -34,64 +36,76 @@ export const routes: Routes = [
       {
         path: 'master/style-bom',
         component: StyleBom,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic'])],
       },
       {
         path: 'master/smv',
         component: Smv,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'produksi'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'produksi'])],
       },
       {
         path: 'operasional/order',
         component: Orders,
         canActivate: [
-          roleGuard(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
+          roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
         ],
       },
       {
         path: 'operasional/pembelian',
         component: PurchaseOrders,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'warehouse'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse'])],
       },
       {
         path: 'operasional/barang-masuk',
         component: GoodsIn,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'warehouse'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse'])],
       },
       {
         path: 'operasional/gudang-bahan',
         component: MaterialStock,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'warehouse'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse'])],
       },
       {
         path: 'operasional/cutting',
         component: Cutting,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'cutting'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'cutting'])],
       },
       {
         path: 'operasional/produksi',
         component: Production,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'produksi'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'produksi'])],
       },
       {
   path: 'operasional/produksi-per-jam',
   component: ProductionHourly,
-  canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'produksi', 'qc'])],
+  canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'produksi', 'qc'])],
 },
+      {
+        path: 'operasional/tugas',
+        component: OrderTasks,
+        canActivate: [
+          roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
+        ],
+      },
+      {
+        path: 'operasional/dashboard-produksi',
+        component: ProductionDashboard,
+        canActivate: [roleGuard(['admin', 'manager', 'ppic'])],
+      },
       {
         path: 'operasional/finishing-qc',
         component: FinishingQc,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'qc'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'qc'])],
       },
       {
         path: 'operasional/gudang-fg',
         component: FinishedGoods,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'fg'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'fg'])],
       },
       {
         path: 'operasional/barang-sisa',
         component: Leftover,
-        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'qc', 'fg'])],
+        canActivate: [roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'qc', 'fg'])],
       },
       {
         path: 'operasional/invoice',
@@ -102,7 +116,7 @@ export const routes: Routes = [
   path: 'operasional/traceability',
   component: Traceability,
   canActivate: [
-    roleGuard(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
+    roleGuard(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc']),
   ],
 },
       {

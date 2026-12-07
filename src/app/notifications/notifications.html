@@ -1,0 +1,64 @@
+<div class="notif" [class.compact]="compact()">
+  <button type="button" class="notif-bell" (click)="toggleOpen()" aria-label="Notifikasi tugas">
+    <span class="bell-icon">🔔</span>
+    @if (!compact()) {
+      <span class="bell-label">Notifikasi</span>
+    }
+    @if (unreadCount() > 0) {
+      <span class="bell-badge">{{ unreadCount() > 99 ? '99+' : unreadCount() }}</span>
+    }
+  </button>
+
+  @if (open()) {
+    <div class="notif-panel">
+      <div class="notif-head">
+        <strong>
+          @if (isDept()) {
+            Tugas baru untukmu
+          } @else {
+            Tugas belum dibaca departemen
+          }
+        </strong>
+        @if (showMarkAll()) {
+          <button type="button" class="notif-read-all" (click)="markAllRead()">Tandai semua dibaca</button>
+        }
+      </div>
+
+      @if (items().length === 0 && replies().length === 0) {
+        <p class="notif-empty">Tidak ada tugas baru. Semua sudah dibaca.</p>
+      } @else {
+        @if (replies().length > 0) {
+          <p class="notif-section">💬 Balasan baru</p>
+          <ul class="notif-list">
+            @for (r of replies(); track r.id) {
+              <li>
+                <button type="button" (click)="openReply(r)">
+                  <span class="notif-order">{{ r.order_tasks?.orders?.no_order ?? '-' }} · {{ labelDept(r.order_tasks?.departemen ?? '') }}</span>
+                  <span class="notif-judul">{{ r.isi }}</span>
+                  <span class="notif-waktu">{{ formatWaktu(r.created_at) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @if (items().length > 0) {
+          @if (replies().length > 0) {
+            <p class="notif-section">Tugas belum dibaca</p>
+          }
+          <ul class="notif-list">
+            @for (t of items(); track t.id) {
+              <li>
+                <button type="button" (click)="openTask(t)">
+                  <span class="notif-order">{{ t.orders?.no_order ?? '-' }} · {{ labelDept(t.departemen) }}</span>
+                  <span class="notif-judul">{{ t.judul }}</span>
+                  <span class="notif-waktu">{{ formatWaktu(t.created_at) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <a class="notif-all" routerLink="/operasional/tugas" (click)="close()">Lihat semua tugas →</a>
+      }
+    </div>
+  }
+</div>

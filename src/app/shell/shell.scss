@@ -369,9 +369,14 @@ a.nav-item:hover {
   }
 }
 
-/* ===== Pengecualian: Merchandiser tetap bisa menulis di Order & Style dan Invoice ===== */
+/* ===== Pengecualian: Merchandiser & PPIC tetap bisa menulis di Order & Style
+   dan Invoice; PPIC/admin juga menulis di halaman Tugas. Tombol tulis di
+   halaman-halaman ini sudah di-gate di template (canAccess), jadi
+   pengecualian CSS ini tidak membocorkan tombol ke role read-only lain. ===== */
 .main.readonly-mode .orders-page,
-.main.readonly-mode .invoices-page {
+.main.readonly-mode .invoices-page,
+.main.readonly-mode .style-bom-page,
+.main.readonly-mode .tasks-page {
   .btn-primary,
   .btn-danger,
   .btn-add-row,
@@ -478,4 +483,14 @@ a.nav-item:hover {
     opacity: 0.6;
     cursor: default;
   }
+}
+
+/* ===== Lonceng notifikasi tugas ===== */
+.sidebar app-notifications {
+  display: block;
+  margin: 4px 0 8px;
+}
+
+.topbar app-notifications {
+  margin-left: auto;
 }

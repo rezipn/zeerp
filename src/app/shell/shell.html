@@ -18,6 +18,9 @@
       <span>Cari halaman…</span>
       <kbd>Ctrl K</kbd>
     </button>
+    @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+  <app-notifications />
+}
 
     <nav>
       <a
@@ -37,14 +40,14 @@
   <span class="dot"></span> Panduan
 </a>
 
-      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'produksi'])) {
         <button type="button" class="group-head" (click)="masterOpen.set(!masterOpen())">
           Master Data
           <span class="chev" [class.rot]="masterOpen()">›</span>
         </button>
         <div class="group" [class.open]="masterOpen()">
           <div class="group-inner">
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic'])) {
               <a
                 class="nav-item"
                 routerLink="/master/style-bom"
@@ -73,7 +76,7 @@
         </div>
       }
 
-      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
         <button type="button" class="group-head" (click)="opsOpen.set(!opsOpen())">
           Operasional
           <span class="chev" [class.rot]="opsOpen()">›</span>
@@ -87,7 +90,7 @@
               (click)="closeSidebar()"
               ><span class="dot"></span> Order &amp; Style</a
             >
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/pembelian"
@@ -110,7 +113,7 @@
                 ><span class="dot"></span> Gudang Bahan</a
               >
             }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'cutting'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'cutting'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/cutting"
@@ -119,7 +122,7 @@
                 ><span class="dot"></span> Cutting</a
               >
             }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'produksi'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/produksi"
@@ -128,7 +131,7 @@
                 ><span class="dot"></span> Produksi</a
               >
             }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'produksi', 'qc'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'produksi', 'qc'])) {
   <a
     class="nav-item"
     routerLink="/operasional/produksi-per-jam"
@@ -137,7 +140,25 @@
     ><span class="dot"></span> Produksi Per Jam</a
   >
 }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'qc'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/tugas"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Tugas</a
+              >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'ppic'])) {
+              <a
+                class="nav-item"
+                routerLink="/operasional/dashboard-produksi"
+                routerLinkActive="active"
+                (click)="closeSidebar()"
+                ><span class="dot"></span> Dashboard Produksi</a
+              >
+            }
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'qc'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/finishing-qc"
@@ -146,7 +167,7 @@
                 ><span class="dot"></span> Finishing &amp; QC</a
               >
             }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'fg'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'fg'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/gudang-fg"
@@ -155,7 +176,7 @@
                 ><span class="dot"></span> Gudang FG</a
               >
             }
-            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'qc', 'fg'])) {
+            @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'qc', 'fg'])) {
               <a
                 class="nav-item"
                 routerLink="/operasional/barang-sisa"
@@ -176,7 +197,7 @@
           </div>
         </div>
       }
-      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+      @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
   <a
     class="nav-item"
     routerLink="/operasional/traceability"
@@ -204,9 +225,12 @@
 
   <div class="main-wrap">
     <header class="topbar">
-      <button type="button" class="burger" (click)="toggleSidebar()" aria-label="Menu">☰</button>
-      <strong>zeerp</strong>
-    </header>
+  <button type="button" class="burger" (click)="toggleSidebar()" aria-label="Menu">☰</button>
+  <strong>zeerp</strong>
+  @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
+    <app-notifications [compact]="true" />
+  }
+</header>
     <main class="main" [class.readonly-mode]="profile.isReadOnly()">
       <router-outlet />
       <footer class="app-footer">© 2026 zeerp — All rights reserved by reziipn</footer>

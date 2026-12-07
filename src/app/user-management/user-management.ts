@@ -28,6 +28,7 @@ roles: { value: Role; label: string }[] = [
   { value: 'admin', label: 'Admin (IT)' },
   { value: 'manager', label: 'Manager' },
   { value: 'merchandiser', label: 'Merchandiser / PPIC' },
+  { value: 'ppic', label: 'PPIC' },
   { value: 'warehouse', label: 'Warehouse (Bahan)' },
   { value: 'fg', label: 'Gudang FG' },
   { value: 'cutting', label: 'Cutting' },
