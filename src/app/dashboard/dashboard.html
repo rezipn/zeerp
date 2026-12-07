@@ -1,10 +1,11 @@
 <div class="page">
   <header class="page-head">
-    <div>
-      <h1>Dashboard</h1>
-      <p>Ringkasan operasional PT Jumpwin Sports Indonesia.</p>
-    </div>
-  </header>
+  <div>
+    <h1>Dashboard</h1>
+    <p>Ringkasan operasional PT Jumpwin Sports Indonesia.</p>
+  </div>
+  <button type="button" class="btn-print" [disabled]="loading()" (click)="cetakRangkuman()">🖨 Cetak Rangkuman</button>
+</header>
 
   @if (errorMsg()) {
     <div class="alert">{{ errorMsg() }}</div>
@@ -242,4 +243,103 @@
       }
     </section>
   }
+</div>
+<!-- Rangkuman cetak: hanya tampil saat print (lihat dashboard.scss) -->
+<div class="print-summary">
+  <div class="ps-head">
+    <div>
+      <strong>PT Jumpwin Sports Indonesia</strong>
+      <span>Jl. Tugu Industri I No. 11, Semarang</span>
+    </div>
+    <div class="ps-title">
+      <h2>Rangkuman Dashboard</h2>
+      <span>Periode: {{ periodeLabel() }} · Dicetak {{ printTanggal() }}</span>
+    </div>
+  </div>
+
+  <table class="ps-table">
+    <thead>
+      <tr><th>Indikator</th><th>Nilai</th><th>Keterangan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Order Aktif</td><td class="num">{{ orderAktif() }}</td><td>belum selesai</td></tr>
+      <tr><td>Order Selesai</td><td class="num">{{ orderSelesai() }}</td><td>sudah terkirim penuh</td></tr>
+      <tr><td>Bahan Tersedia</td><td class="num">{{ bahanTersedia() }}</td><td>jenis bahan berstok</td></tr>
+      <tr><td>WIP Berjalan</td><td class="num">{{ formatNum(wipTotal()) }}</td><td>pcs menunggu QC</td></tr>
+      <tr><td>FG Siap Kirim</td><td class="num">{{ formatNum(fgSiapKirim()) }}</td><td>pcs di Gudang FG</td></tr>
+      @if (canSeeFinance()) {
+        <tr><td>Pendapatan ({{ periodeLabel() }})</td><td class="num">{{ formatMoney(pendapatanIdr(), 'IDR') }}</td><td>dari {{ finInvoices().length }} invoice</td></tr>
+        <tr><td>Pengeluaran Pembelian</td><td class="num">{{ formatMoney(pengeluaranIdr(), 'IDR') }}</td><td>dari {{ finPos().length }} PO</td></tr>
+        <tr><td>Laba/Rugi</td><td class="num">{{ formatMoney(labaIdr(), 'IDR') }}</td><td>pendapatan − pembelian bahan</td></tr>
+        <tr><td>Rata-rata Waktu Proses</td><td class="num">{{ rataLeadTime() !== null ? rataLeadTime() + ' hari' : '-' }}</td><td>order selesai dalam periode ini</td></tr>
+      }
+    </tbody>
+  </table>
+
+  @if (chartImg('chart-keuangan')) {
+    <h3>Keuangan — Pendapatan vs Pengeluaran</h3>
+    <img class="ps-chart" [src]="chartImg('chart-keuangan')" alt="Grafik keuangan" />
+  }
+  @if (chartImg('chart-leadtime')) {
+    <h3>Waktu Proses per Order</h3>
+    <img class="ps-chart" [src]="chartImg('chart-leadtime')" alt="Grafik waktu proses" />
+  }
+  @if (chartImg('chart-status')) {
+    <h3>Order per Status</h3>
+    <img class="ps-chart" [src]="chartImg('chart-status')" alt="Grafik order per status" />
+  }
+  @if (chartImg('chart-stok')) {
+    <h3>Stok Bahan Teratas</h3>
+    <img class="ps-chart" [src]="chartImg('chart-stok')" alt="Grafik stok bahan" />
+  }
+  @if (chartImg('chart-mutasi')) {
+    <h3>Aktivitas Mutasi 7 Hari Terakhir</h3>
+    <img class="ps-chart" [src]="chartImg('chart-mutasi')" alt="Grafik mutasi stok" />
+  }
+
+  <h3>Progres per Order</h3>
+  @if (progressRows().length === 0) {
+    <p>Tidak ada order aktif.</p>
+  } @else {
+    <table class="ps-table">
+      <thead>
+        <tr><th>Order</th><th>Barang Jadi</th><th>Panel</th><th>Produksi</th><th>FG</th><th>Terkirim</th><th>%</th></tr>
+      </thead>
+      <tbody>
+        @for (row of progressRows(); track row.id) {
+          <tr>
+            <td>{{ row.no_order }}</td>
+            <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+            <td class="num">{{ formatNum(row.panel) }}</td>
+            <td class="num">{{ formatNum(row.produksi) }}</td>
+            <td class="num">{{ formatNum(row.fg) }}</td>
+            <td class="num">{{ formatNum(row.terkirim) }} / {{ formatNum(row.qty_order) }}</td>
+            <td class="num">{{ row.persen }}%</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <h3>Mutasi Stok Terakhir</h3>
+  @if (recentMovements().length === 0) {
+    <p>Belum ada mutasi stok.</p>
+  } @else {
+    <table class="ps-table">
+      <thead>
+        <tr><th>Tanggal</th><th>Mutasi</th><th>Sumber</th></tr>
+      </thead>
+      <tbody>
+        @for (m of recentMovements(); track m.id) {
+          <tr>
+            <td>{{ formatDate(m.tanggal) }}</td>
+            <td>{{ movementLabel(m) }}</td>
+            <td>{{ m.sumber_transaksi ?? '-' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  <p class="ps-foot">Dokumen ini dicetak dari zeerp — Dashboard, {{ printTanggal() }}. Angka keuangan hanya tampil untuk Admin dan Manager.</p>
 </div>

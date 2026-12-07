@@ -80,6 +80,10 @@ export class Dashboard implements OnInit {
 
   periode = signal<Periode>('1b');
 
+  /** Gambar chart untuk cetak rangkuman (diisi saat tombol Cetak ditekan). */
+printCharts = signal<Record<string, string>>({});
+printTanggal = signal('');
+
 canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
 
   periodeStart = computed(() => {
@@ -392,6 +396,38 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
       this.initCharts();
     });
   }
+
+  /** Ambil gambar semua chart lalu buka dialog cetak rangkuman. */
+cetakRangkuman(): void {
+  const ids = ['chart-keuangan', 'chart-leadtime', 'chart-status', 'chart-stok', 'chart-mutasi'];
+  const dark = this.themeService.theme() === 'dark';
+  const hasil: Record<string, string> = {};
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const inst = echarts.getInstanceByDom(el);
+    if (!inst) continue;
+    try {
+      inst.setOption({ animation: false });
+      hasil[id] = inst.getDataURL({
+        type: 'png',
+        pixelRatio: 2,
+        backgroundColor: dark ? '#101c33' : '#ffffff',
+      });
+    } catch {
+      // chart kosong — lewati saja
+    }
+  }
+  this.printCharts.set(hasil);
+  this.printTanggal.set(
+    new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+  );
+  setTimeout(() => window.print(), 200);
+}
+
+chartImg(id: string): string {
+  return this.printCharts()[id] ?? '';
+}
 
   setPeriode(p: Periode) {
     this.periode.set(p);
