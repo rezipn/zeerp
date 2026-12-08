@@ -121,6 +121,32 @@
       @if (batches().length === 0) {
         <p class="muted">Belum ada cutting. Catat cutting pertama lewat tombol "+ Cutting Baru".</p>
       } @else {
+
+        <div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="No order, style, bahan, rincian…" [value]="q()" (input)="q.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Order</span>
+    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+      <option value="">Semua order</option>
+      @for (o of orders(); track o.id) {
+        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>Tanggal dari</span>
+    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Tanggal sampai</span>
+    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+</div>
+
         <div class="table-wrap">
           <table>
             <thead>
@@ -136,7 +162,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (b of batches(); track b.id) {
+              @for (b of filteredBatches(); track b.id) {
                 <tr>
                   <td>{{ formatDate(b.tanggal) }}</td>
                   <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
@@ -159,10 +185,14 @@
                       <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
                       <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
                     </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
+</td>
+</tr>
+} @empty {
+<tr>
+<td colspan="8" class="muted">Tidak ada cutting yang cocok dengan pencarian/filter.</td>
+</tr>
+}
+</tbody>
           </table>
         </div>
       }

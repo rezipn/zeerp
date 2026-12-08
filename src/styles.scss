@@ -1,3 +1,4 @@
+/* ===== Reset & dasar ===== */
 * {
   margin: 0;
   padding: 0;
@@ -7,6 +8,7 @@
 html,
 body {
   height: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -15,7 +17,123 @@ body {
   color: #f2f6fc;
 }
 
-/* ===== Mobile pass (≤860px, sama dengan breakpoint shell) ===== */
+/* Cegah layout melebar melebihi layar */
+.layout,
+.main-wrap,
+.main,
+.page,
+.panel {
+  min-width: 0;
+}
+
+/* ===== Tema terang/gelap ===== */
+:root {
+  --text: #f2f6fc;
+  --text-rgb: 242 246 252;
+  --surface-rgb: 255 255 255;
+  --panel-rgb: 10 22 40;
+  --input-rgb: 4 10 20;
+  --accent-text: #93c5fd;
+  --accent-soft: #bfdbfe;
+  --danger-text: #fca5a5;
+  --danger-soft: #fecaca;
+  --bg-1: #0a1628;
+  --bg-2: #0d2137;
+  --bg-3: #102a3d;
+  --sidebar-bg: rgba(13, 27, 48, 0.66);
+  --glow-1: rgba(37, 99, 235, 0.22);
+  --glow-2: rgba(14, 165, 164, 0.16);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --text: #0f172a;
+  --text-rgb: 15 23 42;
+  --surface-rgb: 15 23 42;
+  --panel-rgb: 255 255 255;
+  --input-rgb: 255 255 255;
+  --accent-text: #2563eb;
+  --accent-soft: #1d4ed8;
+  --danger-text: #b91c1c;
+  --danger-soft: #991b1b;
+  --bg-1: #eef2f7;
+  --bg-2: #e3ebf5;
+  --bg-3: #dbe7f3;
+  --sidebar-bg: rgba(255, 255, 255, 0.72);
+  --glow-1: rgba(59, 130, 246, 0.14);
+  --glow-2: rgba(20, 184, 166, 0.12);
+  color-scheme: light;
+}
+
+/* ===== Lenis smooth scroll ===== */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* ===== Input tanggal di iOS: cegah melebar keluar kartu =====
+   Safari memberi input[type=date] lebar bawaan sendiri yang bisa
+   melebihi kotaknya. Matikan tampilan bawaan dan batasi lebarnya
+   supaya berperilaku sama seperti input lain di semua halaman. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* ===== Animasi perpindahan halaman + baris tabel (filter/pencarian) ===== */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Tiap pindah menu: halaman fade + naik sedikit */
+  .page {
+    animation: pageIn 1s ease both;
+  }
+
+  /* Tiap baris baru muncul (misal habis filter/cari): fade + geser sedikit */
+  tbody tr {
+    animation: rowIn 1s ease both;
+  }
+}
+
+/* ===== Mobile (≤860px): semua aturan responsif di satu tempat ===== */
 @media (max-width: 860px) {
   .main {
     padding: 14px !important;
@@ -61,7 +179,8 @@ body {
   }
 
   table {
-    min-width: 560px;
+    width: max-content;
+    min-width: 100%;
     font-size: 12.5px !important;
 
     th,
@@ -71,17 +190,28 @@ body {
   }
 
   .form-grid-2 {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .form-grid-2 > *,
+  .form-grid label {
+    min-width: 0;
   }
 
   .form-grid input,
   .form-grid select,
   .form-grid textarea {
+    width: 100%;
+    min-width: 0;
     font-size: 16px !important;
   }
 
   .kpi-value {
     font-size: 26px !important;
+  }
+
+  .kpi-card:last-child {
+    grid-column: 1 / -1;
   }
 
   .chart-box {
@@ -99,155 +229,33 @@ body {
   .palette-panel {
     max-width: 100% !important;
   }
-}
 
-/* Cegah layout melebar melebihi layar */
-html,
-body {
-  overflow-x: hidden;
-}
-
-.layout,
-.main-wrap,
-.main,
-.page,
-.panel {
-  min-width: 0;
-}
-
-/* Perbaikan mobile: kolom form & tabel tidak boleh memaksa halaman melebar */
-@media (max-width: 860px) {
-  .form-grid-2 {
-    grid-template-columns: minmax(0, 1fr) !important;
+  /* Filter bar di HP: susun vertikal, tiap kolom selebar layar */
+  .filter-bar {
+    flex-direction: column;
   }
 
-  .form-grid-2 > *,
-  .form-grid label {
-    min-width: 0;
-  }
-
-  .form-grid input,
-  .form-grid select,
-  .form-grid textarea {
+  .filter-bar label {
+    flex: 0 0 auto;
     width: 100%;
-    min-width: 0;
   }
 
-  table {
-    width: max-content;
-    min-width: 100%;
+  .filter-bar label.filter-search {
+    flex: 0 0 auto !important;
   }
-}
 
-@media (max-width: 860px) {
-  .kpi-card:last-child {
-    grid-column: 1 / -1;
+  .filter-bar .btn-mini,
+  .filter-bar .btn-ghost {
+    width: 100%;
   }
 }
 
-/* ===== Input tanggal di iOS: cegah melebar keluar kartu =====
-   Safari memberi input[type=date] lebar bawaan sendiri yang bisa
-   melebihi kotaknya. Matikan tampilan bawaan dan batasi lebarnya
-   supaya berperilaku sama seperti input lain di semua halaman. */
-input[type='date'] {
-  -webkit-appearance: none;
+/* Ikon dropdown filter-bar: chevron sama seperti select form */
+.filter-bar select {
   appearance: none;
-  min-width: 0;
-  max-width: 100%;
-}
-
-input[type='date']::-webkit-date-and-time-value {
-  text-align: left;
-}
-
-/* Lenis smooth scroll */
-html.lenis,
-html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-/* ===== Tema terang/gelap ===== */
-:root {
-  --text: #f2f6fc;
-  --text-rgb: 242 246 252;
-  --surface-rgb: 255 255 255;
-  --panel-rgb: 10 22 40;
-  --input-rgb: 4 10 20;
-  --accent-text: #93c5fd;
-  --accent-soft: #bfdbfe;
-  --danger-text: #fca5a5;
-  --danger-soft: #fecaca;
-  --bg-1: #0a1628;
-  --bg-2: #0d2137;
-  --bg-3: #102a3d;
-  --sidebar-bg: rgba(13, 27, 48, 0.66);
-  --glow-1: rgba(37, 99, 235, 0.22);
-  --glow-2: rgba(14, 165, 164, 0.16);
-  color-scheme: dark;
-}
-
-[data-theme='light'] {
-  --text: #0f172a;
-  --text-rgb: 15 23 42;
-  --surface-rgb: 15 23 42;
-  --panel-rgb: 255 255 255;
-  --input-rgb: 255 255 255;
-  --accent-text: #2563eb;
-  --accent-soft: #1d4ed8;
-  --danger-text: #b91c1c;
-  --danger-soft: #991b1b;
-  --bg-1: #eef2f7;
-  --bg-2: #e3ebf5;
-  --bg-3: #dbe7f3;
-  --sidebar-bg: rgba(255, 255, 255, 0.72);
-  --glow-1: rgba(59, 130, 246, 0.14);
-  --glow-2: rgba(20, 184, 166, 0.12);
-  color-scheme: light;
-}
-
-/* ===== Animasi perpindahan halaman + baris tabel (filter/pencarian) ===== */
-@keyframes pageIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes rowIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Tiap pindah menu: halaman fade + naik sedikit */
-  .page {
-    animation: pageIn 1s ease both;
-  }
-
-  /* Tiap baris baru muncul (misal habis filter/cari): fade + geser sedikit */
-  tbody tr {
-    animation: rowIn 1s ease both;
-  }
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2393c5fd' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  padding-right: 34px !important;
 }

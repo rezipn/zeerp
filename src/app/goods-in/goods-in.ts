@@ -54,6 +54,34 @@ export class GoodsIn implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter daftar penerimaan
+q = signal('');
+fGudangFilter = signal('');
+tglDari = signal('');
+tglSampai = signal('');
+
+filteredReceipts = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const g = this.fGudangFilter();
+  const dari = this.tglDari();
+  const sampai = this.tglSampai();
+  return this.receipts().filter((r) => {
+    const teks = `${r.suppliers?.nama ?? ''} ${r.materials?.kode ?? ''} ${r.materials?.nama ?? ''} ${r.no_lot ?? ''} ${r.ref_dokumen ?? ''} ${r.rak ?? ''} ${r.gudang ?? ''}`.toLowerCase();
+    if (k && !teks.includes(k)) return false;
+    if (g && r.gudang !== g) return false;
+    if (dari && r.tanggal < dari) return false;
+    if (sampai && r.tanggal > sampai) return false;
+    return true;
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fGudangFilter.set('');
+  this.tglDari.set('');
+  this.tglSampai.set('');
+}
+
   showForm = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);

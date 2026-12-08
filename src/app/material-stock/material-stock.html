@@ -35,6 +35,22 @@
           }
         </p>
       } @else {
+        <div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Kode, nama bahan, rak…" [value]="q()" (input)="q.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Status</span>
+    <select [value]="fStatus()" (change)="fStatus.set($any($event.target).value)">
+      <option value="">Semua status</option>
+      @for (s of statusOptions; track s) {
+        <option [value]="s">{{ s }}</option>
+      }
+    </select>
+  </label>
+  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+</div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -49,7 +65,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of stockRows(); track row.id) {
+              @for (row of filteredStockRows(); track row.id) {
                 <tr
                   class="stock-row"
                   [class.selected]="row.id === selectedMaterialId()"
@@ -75,16 +91,20 @@
                   <td>{{ formatNum(row.stok_minimum) }}</td>
                   <td>
                     @if (row.stok <= 0) {
-                      <span class="badge badge-out">Habis</span>
-                    } @else if (row.stok_minimum > 0 && row.stok <= row.stok_minimum) {
-                      <span class="badge badge-low">Stok Rendah</span>
-                    } @else {
-                      <span class="badge">Aman</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
+  <span class="badge badge-out">Habis</span>
+} @else if (row.stok_minimum > 0 && row.stok <= row.stok_minimum) {
+  <span class="badge badge-low">Stok Rendah</span>
+} @else {
+  <span class="badge">Aman</span>
+}
+</td>
+</tr>
+} @empty {
+<tr>
+<td colspan="7" class="muted">Tidak ada bahan yang cocok dengan pencarian/filter.</td>
+</tr>
+}
+</tbody>
           </table>
         </div>
       }

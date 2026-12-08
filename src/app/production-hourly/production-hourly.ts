@@ -94,6 +94,32 @@ export class ProductionHourly implements OnInit {
   wipMovements = signal<MovementSum[]>([]);
   loading = signal(true);
   errorMsg = signal('');
+
+  // Filter baris hari ini (tanggal sudah dipilih lewat date picker di atas)
+q = signal('');
+fLineFilter = signal('');
+fStatusFilter = signal('');
+
+filteredDailyRows = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const l = this.fLineFilter();
+  const st = this.fStatusFilter();
+  return this.dailyRows().filter((r) => {
+    if (l && r.line_id !== l) return false;
+    if (st && r.status !== st) return false;
+    if (!k) return true;
+    const teks =
+      `${r.lines?.nama ?? ''} ${r.styles?.kode ?? ''} ${r.styles?.nama ?? ''} ${r.orders?.no_order ?? ''} ${r.remarks ?? ''}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fLineFilter.set('');
+  this.fStatusFilter.set('');
+}
+
   saving = signal(false);
 
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
@@ -191,14 +217,14 @@ effTargetOf(row: DailyRow): number {
     return (Number(row.smv_snapshot) * this.totalOf(row)) / denom;
   }
 
-  grandTotal = computed(() => this.dailyRows().reduce((s, r) => s + this.totalOf(r), 0));
+  grandTotal = computed(() => this.filteredDailyRows().reduce((s, r) => s + this.totalOf(r), 0));
   grandBalance = computed(() =>
-    this.dailyRows().reduce((s, r) => s + (this.totalOf(r) - this.targetOf(r)), 0),
+    this.filteredDailyRows().reduce((s, r) => s + (this.totalOf(r) - this.targetOf(r)), 0),
   );
   grandEff = computed(() => {
     let num = 0;
     let den = 0;
-    for (const r of this.dailyRows()) {
+    for (const r of this.filteredDailyRows()) {
       num += Number(r.smv_snapshot ?? 0) * this.totalOf(r);
       den += Number(r.mp) * Number(r.jam_kerja) * 60;
     }

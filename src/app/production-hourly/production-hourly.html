@@ -84,6 +84,30 @@
       @if (dailyRows().length === 0) {
         <p class="muted">Belum ada baris untuk tanggal ini. Tambahkan lewat tombol "+ Baris Baru".</p>
       } @else {
+        <div class="filter-bar">
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="Line, style, order, remarks…" [value]="q()" (input)="q.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Line</span>
+            <select [value]="fLineFilter()" (change)="fLineFilter.set($any($event.target).value)">
+              <option value="">Semua line</option>
+              @for (l of lines(); track l.id) {
+                <option [value]="l.id">Line {{ l.nama }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Status</span>
+            <select [value]="fStatusFilter()" (change)="fStatusFilter.set($any($event.target).value)">
+              <option value="">Semua status</option>
+              <option value="draft">Draft</option>
+              <option value="tutup">Tutup</option>
+            </select>
+          </label>
+          <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+        </div>
         <div class="table-wrap">
           <table class="hourly-table">
             <thead>
@@ -112,7 +136,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of dailyRows(); track row.id) {
+              @for (row of filteredDailyRows(); track row.id) {
                 <tr [class.closed]="row.status === 'tutup'">
                   <td class="kode-cell">{{ row.lines?.nama }}</td>
                   <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
@@ -196,6 +220,10 @@
                       }
                     </div>
                   </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="30" class="muted">Tidak ada baris yang cocok dengan pencarian/filter.</td>
                 </tr>
               }
             </tbody>

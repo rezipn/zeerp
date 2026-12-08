@@ -59,6 +59,36 @@ export class Production implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter riwayat produksi
+q = signal('');
+fOrderFilter = signal('');
+fTglDari = signal('');
+fTglSampai = signal('');
+
+filteredBatches = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const o = this.fOrderFilter();
+  const dari = this.fTglDari();
+  const sampai = this.fTglSampai();
+  return this.batches().filter((b) => {
+    if (o && b.order_id !== o) return false;
+    const tgl = (b.tanggal ?? '').slice(0, 10);
+    if (dari && tgl < dari) return false;
+    if (sampai && tgl > sampai) return false;
+    if (!k) return true;
+    const teks =
+      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.catatan ?? ''}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fOrderFilter.set('');
+  this.fTglDari.set('');
+  this.fTglSampai.set('');
+}
+
   showForm = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);

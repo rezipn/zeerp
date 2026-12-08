@@ -87,6 +87,29 @@
       @if (receipts().length === 0) {
         <p class="muted">Belum ada penerimaan. Catat penerimaan pertama lewat tombol "+ Barang Masuk".</p>
       } @else {
+        <div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Supplier, bahan, no lot, dokumen…" [value]="q()" (input)="q.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Gudang</span>
+    <select [value]="fGudangFilter()" (change)="fGudangFilter.set($any($event.target).value)">
+      <option value="">Semua gudang</option>
+      <option value="Fabric">Fabric</option>
+      <option value="Asesoris">Asesoris</option>
+    </select>
+  </label>
+  <label>
+    <span>Tanggal dari</span>
+    <input type="date" [value]="tglDari()" (change)="tglDari.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Tanggal sampai</span>
+    <input type="date" [value]="tglSampai()" (change)="tglSampai.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+</div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -103,7 +126,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (r of receipts(); track r.id) {
+              @for (r of filteredReceipts(); track r.id) {
                 <tr>
                   <td>{{ formatDate(r.tanggal) }}</td>
                   <td>{{ r.suppliers?.nama ?? '-' }}</td>
@@ -120,8 +143,12 @@
                     </div>
                   </td>
                 </tr>
-              }
-            </tbody>
+} @empty {
+<tr>
+  <td colspan="9" class="muted">Tidak ada penerimaan yang cocok dengan pencarian/filter.</td>
+</tr>
+}
+</tbody>
           </table>
         </div>
       }

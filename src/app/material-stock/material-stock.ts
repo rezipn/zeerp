@@ -46,6 +46,38 @@ export class MaterialStock implements OnInit {
   movements = signal<MovementRow[]>([]);
   loading = signal(true);
   errorMsg = signal('');
+
+  // Filter daftar stok
+q = signal('');
+fStatus = signal('');
+
+statusOptions = ['Habis', 'Stok Rendah', 'Aman'];
+
+filteredStockRows = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const st = this.fStatus();
+  return this.stockRows().filter((r) => {
+    if (st) {
+      const status =
+        r.stok <= 0
+          ? 'Habis'
+          : r.stok_minimum > 0 && r.stok <= r.stok_minimum
+            ? 'Stok Rendah'
+            : 'Aman';
+      if (status !== st) return false;
+    }
+    if (!k) return true;
+    const rak = r.racks.map((x) => this.rackLabel(x.gudang, x.rak)).join(' ');
+    const teks = `${r.kode} ${r.nama} ${rak}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fStatus.set('');
+}
+
   selectedMaterialId = signal<string | null>(null);
   gudangFilter = signal<GudangFilter>('Semua');
 
