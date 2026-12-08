@@ -549,3 +549,11 @@ table {
     font-size: 10px;
   }
 }
+
+@media print {
+  .print-summary,
+  .print-summary * {
+    color: #000 !important;
+    opacity: 1 !important;
+  }
+}
