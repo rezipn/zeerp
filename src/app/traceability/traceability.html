@@ -25,14 +25,36 @@
       <section class="panel">
         <div class="form-grid form-grid-2">
           <label>
-            Pilih Order
-            <select (change)="onOrderChange($any($event.target).value)">
-              <option value="" [selected]="!selectedOrderId()">Pilih order…</option>
-              @for (o of orders(); track o.id) {
-                <option [value]="o.id" [selected]="o.id === selectedOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }} ({{ o.buyers?.nama ?? '-' }})</option>
-              }
-            </select>
-          </label>
+  Pilih Order
+  <div class="combo">
+    <input
+      type="text"
+      placeholder="Cari order… (no order / style / buyer)"
+      [value]="orderQuery()"
+      (input)="onOrderInput($any($event.target).value)"
+      (focus)="orderOpen.set(true)"
+      (blur)="closeOrderSoon()"
+    />
+    @if (selectedOrderId()) {
+      <button type="button" class="combo-clear" (click)="clearOrder()" title="Hapus pilihan">✕</button>
+    }
+    @if (orderOpen()) {
+      <ul class="combo-list">
+        @if (orderOptions().length === 0) {
+          <li class="combo-empty">Tidak ada order yang cocok.</li>
+        } @else {
+          @for (o of orderOptions(); track o.id) {
+            <li>
+              <button type="button" (click)="selectOrder(o.id)">
+                {{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }} ({{ o.buyers?.nama ?? '-' }})
+              </button>
+            </li>
+          }
+        }
+      </ul>
+    }
+  </div>
+</label>
         </div>
 
         @if (loadingDetail()) {

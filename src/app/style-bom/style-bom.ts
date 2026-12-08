@@ -53,6 +53,48 @@ export class StyleBom implements OnInit {
   selectedStyleId = signal<string | null>(null);
   loading = signal(true);
   errorMsg = signal('');
+
+  // Filter daftar barang jadi & bahan
+qStyle = signal('');
+qMat = signal('');
+fJenisMat = signal('');
+fStatusMat = signal('');
+
+filteredStyles = computed(() => {
+  const k = this.qStyle().trim().toLowerCase();
+  if (!k) return this.styles();
+  return this.styles().filter((s) =>
+    `${s.kode} ${s.nama} ${s.kategori ?? ''}`.toLowerCase().includes(k));
+});
+
+jenisOptions = computed(() =>
+  [...new Set(this.materials().map((m) => m.jenis).filter((j): j is string => !!j))].sort());
+
+filteredMaterials = computed(() => {
+  const k = this.qMat().trim().toLowerCase();
+  const j = this.fJenisMat();
+  const st = this.fStatusMat();
+  return this.materials().filter((m) => {
+    if (j && m.jenis !== j) return false;
+    if (st === 'Aktif' && !m.aktif) return false;
+    if (st === 'Nonaktif' && m.aktif) return false;
+    if (!k) return true;
+    const teks =
+      `${m.kode} ${m.nama} ${m.jenis ?? ''} ${m.warna ?? ''} ${m.klasifikasi ?? ''} ${m.supplier ?? ''}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetStyleFilter() {
+  this.qStyle.set('');
+}
+
+resetMatFilter() {
+  this.qMat.set('');
+  this.fJenisMat.set('');
+  this.fStatusMat.set('');
+}
+
   newMaterialId = signal('');
   newKebutuhan = signal('');
   saving = signal(false);

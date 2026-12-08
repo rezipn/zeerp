@@ -16,7 +16,14 @@
     <div class="grid">
       <section class="panel styles-panel">
         <h2>Daftar Barang Jadi</h2>
-        @for (style of styles(); track style.id) {
+<div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Kode, nama, kategori…" [value]="qStyle()" (input)="qStyle.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetStyleFilter()">Reset</button>
+</div>
+@for (style of filteredStyles(); track style.id) {
           <button
             type="button"
             class="style-card"
@@ -26,11 +33,13 @@
             <span class="kode">{{ style.kode }}</span>
             <span class="nama">{{ style.nama }}</span>
             <span class="meta">
-              {{ style.kategori ?? '-' }} · {{ style.ukuran ?? '-' }} · Target {{ style.target_qty ?? '-' }} pcs
-            </span>
-          </button>
-        }
-        @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
+  {{ style.kategori ?? '-' }} · {{ style.ukuran ?? '-' }} · Target {{ style.target_qty ?? '-' }} pcs
+</span>
+</button>
+} @empty {
+<p class="muted">Tidak ada barang jadi yang cocok dengan pencarian.</p>
+}
+@if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
           <button type="button" class="btn-ghost" (click)="showStyleForm.set(!showStyleForm())">
             {{ showStyleForm() ? 'Tutup' : '+ Barang Jadi Baru' }}
           </button>
@@ -70,6 +79,30 @@
           @if (selectedBom().length === 0) {
             <p class="muted">Belum ada bahan di BOM style ini. Tambahkan lewat form di bawah.</p>
           } @else {
+            <div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Kode, nama, jenis, warna, klasifikasi, supplier…" [value]="qMat()" (input)="qMat.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Jenis</span>
+    <select [value]="fJenisMat()" (change)="fJenisMat.set($any($event.target).value)">
+      <option value="">Semua jenis</option>
+      @for (j of jenisOptions(); track j) {
+        <option [value]="j">{{ j }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>Status</span>
+    <select [value]="fStatusMat()" (change)="fStatusMat.set($any($event.target).value)">
+      <option value="">Semua status</option>
+      <option value="Aktif">Aktif</option>
+      <option value="Nonaktif">Nonaktif</option>
+    </select>
+  </label>
+  <button type="button" class="btn-mini" (click)="resetMatFilter()">Reset</button>
+</div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -230,7 +263,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (m of materials(); track m.id) {
+              @for (m of filteredMaterials(); track m.id) {
                 <tr [class.inactive]="!m.aktif">
                   <td class="kode-cell">{{ m.kode }}</td>
                   <td>{{ m.nama }}</td>
@@ -249,14 +282,18 @@
                   <td class="act">
                     @if (profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
                       <button type="button" class="btn-mini" (click)="startEditMaterial(m)">Edit</button>
-                      <button type="button" class="btn-mini" (click)="toggleMaterialAktif(m)">
-                        {{ m.aktif ? 'Nonaktifkan' : 'Aktifkan' }}
-                      </button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
+                     <button type="button" class="btn-mini" (click)="toggleMaterialAktif(m)">
+  {{ m.aktif ? 'Nonaktifkan' : 'Aktifkan' }}
+</button>
+}
+</td>
+</tr>
+} @empty {
+<tr>
+<td colspan="9" class="muted">Tidak ada bahan yang cocok dengan pencarian/filter.</td>
+</tr>
+}
+</tbody>
           </table>
         </div>
         <p class="hint">Bahan nonaktif tidak muncul di pilihan BOM, Barang Masuk, dan Cutting — riwayat stoknya tetap tersimpan.</p>

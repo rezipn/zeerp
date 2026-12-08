@@ -162,6 +162,19 @@ export class Traceability implements OnInit {
 
   // Tab Jejak Order
   selectedOrderId = signal('');
+  // Pencarian order (combo box, pola yang sama seperti di Tugas)
+orderQuery = signal('');
+orderOpen = signal(false);
+
+orderOptions = computed(() => {
+  const key = this.orderQuery().trim().toLowerCase();
+  if (!key) return this.orders();
+  return this.orders().filter((o) => {
+    const label =
+      `${o.no_order} ${o.styles?.kode ?? ''} ${o.styles?.nama ?? ''} ${o.buyers?.nama ?? ''}`.toLowerCase();
+    return label.includes(key);
+  });
+});
   movements = signal<Movement[]>([]);
   cuttingBatches = signal<CuttingBatch[]>([]);
   productionBatches = signal<ProductionBatch[]>([]);
@@ -400,6 +413,32 @@ export class Traceability implements OnInit {
       this.lotShipments.set((data ?? []) as ShipmentRow[]);
     }
   }
+
+  onOrderInput(value: string) {
+  this.orderQuery.set(value);
+  this.orderOpen.set(true);
+  if (!value.trim()) void this.onOrderChange('');
+}
+
+selectOrder(id: string) {
+  const o = this.orders().find((x) => x.id === id);
+  this.orderQuery.set(
+    o ? `${o.no_order} — ${o.styles?.kode ?? ''} ${o.styles?.nama ?? ''}`.trim() : '',
+  );
+  this.orderOpen.set(false);
+  void this.onOrderChange(id);
+}
+
+clearOrder() {
+  this.orderQuery.set('');
+  this.orderOpen.set(true);
+  void this.onOrderChange('');
+}
+
+closeOrderSoon() {
+  // Tutup setelah klik opsi sempat jalan (blur terjadi sebelum click).
+  setTimeout(() => this.orderOpen.set(false), 150);
+}
 
   async onOrderChange(orderId: string) {
     this.selectedOrderId.set(orderId);

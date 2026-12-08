@@ -35,6 +35,36 @@ export class Leftover implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter riwayat mutasi barang sisa
+q = signal('');
+fOrderFilter = signal('');
+fTglDari = signal('');
+fTglSampai = signal('');
+
+filteredMovements = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const o = this.fOrderFilter();
+  const dari = this.fTglDari();
+  const sampai = this.fTglSampai();
+  return this.movements().filter((m) => {
+    if (o && m.order_id !== o) return false;
+    const tgl = (m.tanggal ?? '').slice(0, 10);
+    if (dari && tgl < dari) return false;
+    if (sampai && tgl > sampai) return false;
+    if (!k) return true;
+    const teks =
+      `${m.orders?.no_order ?? ''} ${m.orders?.styles?.kode ?? ''} ${this.sumberLabel(m.sumber_transaksi)} ${m.sumber_transaksi ?? ''} ${m.catatan ?? ''}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fOrderFilter.set('');
+  this.fTglDari.set('');
+  this.fTglSampai.set('');
+}
+
   showForm = signal(false);
   saving = signal(false);
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));

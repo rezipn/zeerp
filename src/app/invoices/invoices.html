@@ -151,6 +151,30 @@
       @if (invoices().length === 0) {
         <p class="muted">Belum ada invoice. Buat invoice pertama lewat tombol "+ Invoice Baru".</p>
       } @else {
+        <div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="No invoice, no order, no SJ…" [value]="q()" (input)="q.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Order</span>
+    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+      <option value="">Semua order</option>
+      @for (o of orders(); track o.id) {
+        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+      }
+    </select>
+  </label>
+  <label>
+    <span>Tanggal dari</span>
+    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+  </label>
+  <label>
+    <span>Tanggal sampai</span>
+    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+</div>
         <div class="table-wrap">
           <table class="batch-table">
             <thead>
@@ -165,7 +189,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (inv of invoices(); track inv.id) {
+              @for (inv of filteredInvoices(); track inv.id) {
                 <tr>
                   <td>{{ formatDate(inv.tanggal) }}</td>
                   <td>{{ inv.no_invoice }}</td>
@@ -180,11 +204,15 @@
                         <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
                       }
                       <button type="button" class="btn-mini btn-print" (click)="printInv(inv)">Cetak</button>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
+</div>
+</td>
+</tr>
+} @empty {
+<tr>
+<td colspan="7" class="muted">Tidak ada invoice yang cocok dengan pencarian/filter.</td>
+</tr>
+}
+</tbody>
           </table>
         </div>
       }

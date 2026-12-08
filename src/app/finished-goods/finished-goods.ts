@@ -69,6 +69,36 @@ export class FinishedGoods implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter riwayat pengiriman (Surat Jalan)
+q = signal('');
+fOrderFilter = signal('');
+fTglDari = signal('');
+fTglSampai = signal('');
+
+filteredShipments = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const o = this.fOrderFilter();
+  const dari = this.fTglDari();
+  const sampai = this.fTglSampai();
+  return this.shipments().filter((s) => {
+    if (o && s.order_id !== o) return false;
+    const tgl = (s.tanggal ?? '').slice(0, 10);
+    if (dari && tgl < dari) return false;
+    if (sampai && tgl > sampai) return false;
+    if (!k) return true;
+    const teks =
+      `${this.sjNumber(s)} ${s.no_sj ?? ''} ${s.orders?.no_order ?? ''} ${s.orders?.styles?.kode ?? ''} ${s.tujuan ?? ''} ${s.ref_dokumen ?? ''} ${s.catatan ?? ''}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fOrderFilter.set('');
+  this.fTglDari.set('');
+  this.fTglSampai.set('');
+}
+
   showForm = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);

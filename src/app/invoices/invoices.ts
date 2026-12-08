@@ -85,6 +85,36 @@ export class Invoices implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter daftar invoice
+q = signal('');
+fOrderFilter = signal('');
+fTglDari = signal('');
+fTglSampai = signal('');
+
+filteredInvoices = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const o = this.fOrderFilter();
+  const dari = this.fTglDari();
+  const sampai = this.fTglSampai();
+  return this.invoices().filter((inv) => {
+    if (o && inv.order_id !== o) return false;
+    const tgl = (inv.tanggal ?? '').slice(0, 10);
+    if (dari && tgl < dari) return false;
+    if (sampai && tgl > sampai) return false;
+    if (!k) return true;
+    const teks =
+      `${inv.no_invoice} ${inv.orders?.no_order ?? ''} ${this.sjNumber(inv.shipments)}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fOrderFilter.set('');
+  this.fTglDari.set('');
+  this.fTglSampai.set('');
+}
+
   showForm = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);

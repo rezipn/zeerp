@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
 import { Role } from '../profile.service';
@@ -23,6 +23,27 @@ export class UserManagement implements OnInit {
   profiles = signal<ProfileRow[]>([]);
   myId = signal('');
   savingId = signal('');
+
+  // Filter daftar user
+q = signal('');
+fRoleFilter = signal('');
+
+filteredProfiles = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const r = this.fRoleFilter();
+  return this.profiles().filter((p) => {
+    if (r && p.role !== r) return false;
+    if (!k) return true;
+    const label = this.roles.find((x) => x.value === p.role)?.label ?? p.role;
+    const teks = `${p.email} ${p.nama ?? ''} ${p.role} ${label}`.toLowerCase();
+    return teks.includes(k);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fRoleFilter.set('');
+}
 
 roles: { value: Role; label: string }[] = [
   { value: 'admin', label: 'Admin (IT)' },

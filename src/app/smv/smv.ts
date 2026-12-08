@@ -50,6 +50,31 @@ export class Smv implements OnInit {
   selectedStyleId = signal<string | null>(null);
   loading = signal(true);
   errorMsg = signal('');
+  // Filter daftar style & operasi
+qStyle = signal('');
+qOp = signal('');
+
+filteredStyles = computed(() => {
+  const k = this.qStyle().trim().toLowerCase();
+  if (!k) return this.styles();
+  return this.styles().filter((s) =>
+    `${s.kode} ${s.nama} ${s.kategori ?? ''}`.toLowerCase().includes(k));
+});
+
+filteredOps = computed(() => {
+  const k = this.qOp().trim().toLowerCase();
+  if (!k) return this.selectedOps();
+  return this.selectedOps().filter((o) =>
+    `${o.nama_operasi} ${o.mesin ?? ''} ${o.catatan ?? ''}`.toLowerCase().includes(k));
+});
+
+resetStyleFilter() {
+  this.qStyle.set('');
+}
+
+resetOpFilter() {
+  this.qOp.set('');
+}
   saving = signal(false);
   savingSettings = signal(false);
 

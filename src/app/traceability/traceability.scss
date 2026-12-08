@@ -1226,3 +1226,84 @@ table {
     min-width: 600px;
   }
 }
+
+/* ===== Dropdown order yang bisa dicari ===== */
+.combo {
+  position: relative;
+}
+
+.combo input {
+  width: 100%;
+  padding: 9px 34px 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.16);
+  background: rgb(var(--panel-rgb) / 0.55);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+}
+
+.combo input:focus {
+  outline: none;
+  border-color: rgba(96, 165, 250, 0.7);
+}
+
+.combo-clear {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgb(var(--surface-rgb) / 0.12);
+  color: rgb(var(--text-rgb) / 0.7);
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.combo-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.16);
+  background: rgb(var(--panel-rgb) / 0.97);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.combo-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.combo-list button:hover {
+  background: rgb(var(--surface-rgb) / 0.1);
+}
+
+.combo-empty {
+  padding: 8px 10px;
+  color: rgb(var(--text-rgb) / 0.55);
+  font-size: 13px;
+}

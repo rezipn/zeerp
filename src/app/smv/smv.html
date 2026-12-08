@@ -16,7 +16,14 @@
     <div class="grid">
       <section class="panel styles-panel">
         <h2>Daftar Style</h2>
-        @for (style of styles(); track style.id) {
+<div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Kode, nama, kategori…" [value]="qStyle()" (input)="qStyle.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetStyleFilter()">Reset</button>
+</div>
+@for (style of filteredStyles(); track style.id) {
           <button
             type="button"
             class="style-card"
@@ -26,12 +33,14 @@
             <span class="kode">{{ style.kode }}</span>
             <span class="nama">{{ style.nama }}</span>
             <span class="meta">
-              Total SMV {{ formatNum(totalSmvByStyle().get(style.id) ?? 0) }} menit ·
-              {{ opCountByStyle().get(style.id) ?? 0 }} operasi
-            </span>
-          </button>
-        }
-        @if (styles().length === 0) {
+  Total SMV {{ formatNum(totalSmvByStyle().get(style.id) ?? 0) }} menit ·
+  {{ opCountByStyle().get(style.id) ?? 0 }} operasi
+</span>
+</button>
+} @empty {
+<p class="muted">Tidak ada style yang cocok dengan pencarian.</p>
+}
+@if (styles().length === 0) {
           <p class="muted">Belum ada style. Buat style dulu di menu Style &amp; BOM.</p>
         }
       </section>
@@ -39,7 +48,14 @@
       <section class="panel smv-panel">
         @if (selectedStyle(); as style) {
           <h2>Operasi — {{ style.kode }} {{ style.nama }}</h2>
-          @if (selectedOps().length === 0) {
+<div class="filter-bar">
+  <label class="filter-search">
+    <span>Cari</span>
+    <input type="search" placeholder="Nama operasi, mesin…" [value]="qOp()" (input)="qOp.set($any($event.target).value)" />
+  </label>
+  <button type="button" class="btn-mini" (click)="resetOpFilter()">Reset</button>
+</div>
+@if (selectedOps().length === 0) {
             <p class="muted">Belum ada operasi untuk style ini. Tambahkan lewat form di bawah.</p>
           } @else {
             <div class="table-wrap">
@@ -58,7 +74,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (op of selectedOps(); track op.id) {
+                  @for (op of filteredOps(); track op.id) {
                     <tr>
                       <td>{{ op.urutan }}</td>
                       <td>{{ op.nama_operasi }}</td>
@@ -101,8 +117,12 @@
                         </td>
                       }
                     </tr>
-                  }
-                </tbody>
+} @empty {
+<tr>
+  <td colspan="7" class="muted">Tidak ada operasi yang cocok dengan pencarian.</td>
+</tr>
+}
+</tbody>
               </table>
             </div>
             <div class="total-row">
