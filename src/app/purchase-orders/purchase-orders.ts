@@ -101,6 +101,34 @@ export class PurchaseOrders implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
 
+  // Filter daftar PO
+q = signal('');
+fMataUangFilter = signal('');
+tglDari = signal('');
+tglSampai = signal('');
+
+filteredPos = computed(() => {
+  const k = this.q().trim().toLowerCase();
+  const mu = this.fMataUangFilter();
+  const dari = this.tglDari();
+  const sampai = this.tglSampai();
+  return this.pos().filter((p) => {
+    const teks = `${p.no_po} ${p.suppliers?.nama ?? ''} ${p.mata_uang}`.toLowerCase();
+    if (k && !teks.includes(k)) return false;
+    if (mu && p.mata_uang !== mu) return false;
+    if (dari && p.tanggal < dari) return false;
+    if (sampai && p.tanggal > sampai) return false;
+    return true;
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fMataUangFilter.set('');
+  this.tglDari.set('');
+  this.tglSampai.set('');
+}
+
   // Form PO baru
   showForm = signal(false);
   editingId = signal<string | null>(null);

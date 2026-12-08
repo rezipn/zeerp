@@ -284,6 +284,29 @@
       @if (pos().length === 0) {
         <p class="muted">Belum ada Purchase Order. Buat PO pertama lewat tombol "+ PO Baru".</p>
       } @else {
+        <div class="filter-bar">
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="No PO, supplier…" [value]="q()" (input)="q.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Mata Uang</span>
+            <select [value]="fMataUangFilter()" (change)="fMataUangFilter.set($any($event.target).value)">
+              <option value="">Semua mata uang</option>
+              <option value="IDR">IDR</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+          <label>
+            <span>Tanggal dari</span>
+            <input type="date" [value]="tglDari()" (change)="tglDari.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Tanggal sampai</span>
+            <input type="date" [value]="tglSampai()" (change)="tglSampai.set($any($event.target).value)" />
+          </label>
+          <button type="button" class="btn-ghost" (click)="resetFilter()">Reset</button>
+        </div>
         <div class="table-wrap">
           <table class="po-list-table">
             <thead>
@@ -297,7 +320,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (po of pos(); track po.id) {
+              @for (po of filteredPos(); track po.id) {
                 <tr>
                   <td class="kode-cell">{{ po.no_po }}</td>
                   <td>{{ formatDate(po.tanggal) }}</td>
@@ -312,6 +335,10 @@
     <button type="button" class="btn-ghost btn-delete" (click)="askDeletePo(po)">Hapus</button>
   </div>
 </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6" class="muted">Tidak ada PO yang cocok dengan pencarian/filter.</td>
                 </tr>
               }
             </tbody>

@@ -216,3 +216,38 @@ html.lenis body {
   --glow-2: rgba(20, 184, 166, 0.12);
   color-scheme: light;
 }
+
+/* ===== Animasi perpindahan halaman + baris tabel (filter/pencarian) ===== */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Tiap pindah menu: halaman fade + naik sedikit */
+  .page {
+    animation: pageIn 1s ease both;
+  }
+
+  /* Tiap baris baru muncul (misal habis filter/cari): fade + geser sedikit */
+  tbody tr {
+    animation: rowIn 1s ease both;
+  }
+}
