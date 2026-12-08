@@ -46,6 +46,36 @@ export class Orders implements OnInit {
   usedOrderIds = signal<Set<string>>(new Set());
   loading = signal(true);
   errorMsg = signal('');
+  // Filter daftar: pencarian + status + rentang target selesai
+q = signal('');
+fStatus = signal('');
+tglDari = signal('');
+tglSampai = signal('');
+statusOptions = ['Baru', 'Cutting', 'Produksi', 'Finishing', 'Selesai'];
+
+filteredOrders = computed(() => {
+  const q = this.q().trim().toLowerCase();
+  const st = this.fStatus();
+  const dari = this.tglDari();
+  const sampai = this.tglSampai();
+  return this.orders().filter((o) => {
+    if (st && o.status !== st) return false;
+    if (dari && (!o.target_selesai || o.target_selesai < dari)) return false;
+    if (sampai && (!o.target_selesai || o.target_selesai > sampai)) return false;
+    if (!q) return true;
+    const hay = [o.no_order, o.buyers?.nama ?? '', o.styles?.kode ?? '', o.styles?.nama ?? '', o.status]
+      .join(' ')
+      .toLowerCase();
+    return hay.includes(q);
+  });
+});
+
+resetFilter() {
+  this.q.set('');
+  this.fStatus.set('');
+  this.tglDari.set('');
+  this.tglSampai.set('');
+}
 
   showForm = signal(false);
   saving = signal(false);

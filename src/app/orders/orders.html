@@ -89,6 +89,30 @@
       @if (orders().length === 0) {
         <p class="muted">Belum ada order. Buat order pertama lewat tombol "+ Order Baru".</p>
       } @else {
+        <div class="filter-bar">
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="No order, buyer, style, status…" [value]="q()" (input)="q.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Status</span>
+            <select [value]="fStatus()" (change)="fStatus.set($any($event.target).value)">
+              <option value="">Semua status</option>
+              @for (s of statusOptions; track s) {
+                <option [value]="s">{{ s }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Target dari</span>
+            <input type="date" [value]="tglDari()" (change)="tglDari.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Target sampai</span>
+            <input type="date" [value]="tglSampai()" (change)="tglSampai.set($any($event.target).value)" />
+          </label>
+          <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -106,7 +130,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (o of orders(); track o.id) {
+              @for (o of filteredOrders(); track o.id) {
                 <tr>
                   <td class="kode-cell">{{ o.no_order }}</td>
                   <td>{{ o.buyers?.nama ?? '-' }}</td>
@@ -125,6 +149,10 @@
                       </div>
                     }
                   </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="10" class="muted">Tidak ada order yang cocok dengan pencarian/filter.</td>
                 </tr>
               }
             </tbody>
