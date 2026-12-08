@@ -52,6 +52,28 @@
             Qty Order (pcs)
             <input type="text" inputmode="decimal" placeholder="0" [value]="fQty()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fQty.set($any($event.target).value)" />
           </label>
+          <label class="warna-editor">
+            Rincian Warna (opsional)
+            <div class="warna-rows">
+              @for (r of fWarna(); track $index) {
+                <div class="warna-row">
+                  <input class="warna-nama" type="text" placeholder="cth: Hitam" [value]="r.warna" (input)="updateWarnaRow($index, { warna: $any($event.target).value })" />
+                  <input class="warna-qty" type="text" inputmode="decimal" placeholder="Qty" [value]="r.qty" (input)="onQtyInput($event); updateWarnaRow($index, { qty: $any($event.target).value })" />
+                  <button type="button" class="btn-mini btn-danger" (click)="removeWarnaRow($index)">✕</button>
+                </div>
+              }
+            </div>
+            <button type="button" class="btn-mini" (click)="addWarnaRow()">+ Tambah Warna</button>
+            @if (fWarna().length > 0) {
+              <p class="warna-total" [class.warn]="warnaMismatch()">
+                Total warna: {{ formatNum(totalWarna()) }} pcs
+                @if (parseNum(fQty()) !== null) {
+                  dari qty order {{ formatNum(parseNum(fQty()) ?? 0) }} pcs
+                }
+                @if (warnaMismatch()) { — tidak sama dengan qty order }
+              </p>
+            }
+          </label>
           <label>
             Harga per Pcs
             <input type="text" inputmode="decimal" placeholder="0" [value]="fHarga()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fHarga.set($any($event.target).value)" />
@@ -124,6 +146,7 @@
                 <th>Harga/Pcs</th>
                 <th>Nilai Order</th>
                 <th>Rincian</th>
+                <th>Warna</th>
                 <th>Target Selesai</th>
                 <th>Status</th>
                 <th>Aksi</th>
@@ -139,6 +162,7 @@
                   <td>{{ o.harga_pcs !== null ? formatMoney(o.harga_pcs, o.mata_uang) : '-' }}</td>
                   <td>{{ nilaiOrder(o) }}</td>
                   <td>{{ o.rincian ?? '-' }}</td>
+                  <td>{{ warnaLabel(o.id) }}</td>
                   <td>{{ formatDate(o.target_selesai) }}</td>
                   <td><span class="badge">{{ o.status }}</span></td>
                   <td class="act">
@@ -152,7 +176,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="10" class="muted">Tidak ada order yang cocok dengan pencarian/filter.</td>
+                  <td colspan="11" class="muted">Tidak ada order yang cocok dengan pencarian/filter.</td>
                 </tr>
               }
             </tbody>

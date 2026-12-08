@@ -15,6 +15,11 @@ interface StyleRef {
   nama: string;
 }
 
+interface WarnaRow {
+  warna: string;
+  qty: string;
+}
+
 interface Order {
   id: string;
   no_order: string;
@@ -44,38 +49,39 @@ export class Orders implements OnInit {
   buyers = signal<Buyer[]>([]);
   styles = signal<StyleRef[]>([]);
   usedOrderIds = signal<Set<string>>(new Set());
+  warnaByOrder = signal<Map<string, { warna: string; qty: number }[]>>(new Map());
   loading = signal(true);
   errorMsg = signal('');
   // Filter daftar: pencarian + status + rentang target selesai
-q = signal('');
-fStatus = signal('');
-tglDari = signal('');
-tglSampai = signal('');
-statusOptions = ['Baru', 'Cutting', 'Produksi', 'Finishing', 'Selesai'];
+  q = signal('');
+  fStatus = signal('');
+  tglDari = signal('');
+  tglSampai = signal('');
+  statusOptions = ['Baru', 'Cutting', 'Produksi', 'Finishing', 'Selesai'];
 
-filteredOrders = computed(() => {
-  const q = this.q().trim().toLowerCase();
-  const st = this.fStatus();
-  const dari = this.tglDari();
-  const sampai = this.tglSampai();
-  return this.orders().filter((o) => {
-    if (st && o.status !== st) return false;
-    if (dari && (!o.target_selesai || o.target_selesai < dari)) return false;
-    if (sampai && (!o.target_selesai || o.target_selesai > sampai)) return false;
-    if (!q) return true;
-    const hay = [o.no_order, o.buyers?.nama ?? '', o.styles?.kode ?? '', o.styles?.nama ?? '', o.status]
-      .join(' ')
-      .toLowerCase();
-    return hay.includes(q);
+  filteredOrders = computed(() => {
+    const q = this.q().trim().toLowerCase();
+    const st = this.fStatus();
+    const dari = this.tglDari();
+    const sampai = this.tglSampai();
+    return this.orders().filter((o) => {
+      if (st && o.status !== st) return false;
+      if (dari && (!o.target_selesai || o.target_selesai < dari)) return false;
+      if (sampai && (!o.target_selesai || o.target_selesai > sampai)) return false;
+      if (!q) return true;
+      const hay = [o.no_order, o.buyers?.nama ?? '', o.styles?.kode ?? '', o.styles?.nama ?? '', o.status, this.warnaLabel(o.id)]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
   });
-});
 
-resetFilter() {
-  this.q.set('');
-  this.fStatus.set('');
-  this.tglDari.set('');
-  this.tglSampai.set('');
-}
+  resetFilter() {
+    this.q.set('');
+    this.fStatus.set('');
+    this.tglDari.set('');
+    this.tglSampai.set('');
+  }
 
   showForm = signal(false);
   saving = signal(false);
@@ -94,6 +100,15 @@ resetFilter() {
   fTarget = signal('');
   fCatatan = signal('');
 
+  fWarna = signal<WarnaRow[]>([]);
+  totalWarna = computed(() =>
+    this.fWarna().reduce((s, r) => s + (this.parseNum(r.qty) ?? 0), 0)
+  );
+  warnaMismatch = computed(() => {
+    const qty = this.parseNum(this.fQty());
+    return qty !== null && this.totalWarna() !== qty;
+  });
+
   nextNoOrder = computed(() => {
     const nums = this.orders()
       .map((o) => /^ORD-(\d+)$/.exec(o.no_order)?.[1])
@@ -109,7 +124,7 @@ resetFilter() {
   }
 
   async loadData() {
-    const [ordersRes, buyersRes, stylesRes, cuttingRes, productionRes] = await Promise.all([
+    const [ordersRes, buyersRes, stylesRes, cuttingRes, productionRes, warnaRes] = await Promise.all([
       supabase
         .from('orders')
         .select('*, buyers(nama), styles(kode, nama)')
@@ -118,10 +133,11 @@ resetFilter() {
       supabase.from('styles').select('id, kode, nama').order('kode'),
       supabase.from('cutting_batches').select('order_id'),
       supabase.from('production_batches').select('order_id'),
+      supabase.from('order_warna').select('order_id, warna, qty').order('warna'),
     ]);
 
     const firstError =
-      ordersRes.error ?? buyersRes.error ?? stylesRes.error ?? cuttingRes.error ?? productionRes.error;
+      ordersRes.error ?? buyersRes.error ?? stylesRes.error ?? cuttingRes.error ?? productionRes.error ?? warnaRes.error;
     if (firstError) {
       this.errorMsg.set('Gagal memuat data: ' + firstError.message);
       return;
@@ -134,6 +150,13 @@ resetFilter() {
     for (const r of (cuttingRes.data ?? []) as { order_id: string }[]) used.add(r.order_id);
     for (const r of (productionRes.data ?? []) as { order_id: string }[]) used.add(r.order_id);
     this.usedOrderIds.set(used);
+    const warnaMap = new Map<string, { warna: string; qty: number }[]>();
+    for (const r of (warnaRes.data ?? []) as { order_id: string; warna: string; qty: number }[]) {
+      const list = warnaMap.get(r.order_id) ?? [];
+      list.push({ warna: r.warna, qty: Number(r.qty) });
+      warnaMap.set(r.order_id, list);
+    }
+    this.warnaByOrder.set(warnaMap);
   }
 
   toggleForm() {
@@ -145,7 +168,7 @@ resetFilter() {
     }
   }
 
-  startEdit(order: Order) {
+  async startEdit(order: Order) {
     this.editingId.set(order.id);
     this.fNoOrder.set(order.no_order);
     this.fBuyerId.set(order.buyer_id ?? '');
@@ -157,6 +180,17 @@ resetFilter() {
     this.fRincian.set(order.rincian ?? '');
     this.fTarget.set(order.target_selesai ?? '');
     this.fCatatan.set(order.catatan ?? '');
+    const { data: warnaData } = await supabase
+      .from('order_warna')
+      .select('warna, qty')
+      .eq('order_id', order.id)
+      .order('warna');
+    this.fWarna.set(
+      (warnaData ?? []).map((r: { warna: string; qty: number }) => ({
+        warna: r.warna,
+        qty: this.formatNum(Number(r.qty)),
+      }))
+    );
     this.showForm.set(true);
     requestAnimationFrame(() => {
       this.animateFormIn();
@@ -181,6 +215,25 @@ resetFilter() {
     this.fRincian.set('');
     this.fTarget.set('');
     this.fCatatan.set('');
+    this.fWarna.set([]);
+  }
+
+  addWarnaRow() {
+    this.fWarna.update((rows) => [...rows, { warna: '', qty: '' }]);
+  }
+
+  removeWarnaRow(i: number) {
+    this.fWarna.update((rows) => rows.filter((_, x) => x !== i));
+  }
+
+  updateWarnaRow(i: number, patch: Partial<WarnaRow>) {
+    this.fWarna.update((rows) => rows.map((r, x) => (x === i ? { ...r, ...patch } : r)));
+  }
+
+  warnaLabel(orderId: string): string {
+    const list = this.warnaByOrder().get(orderId);
+    if (!list || list.length === 0) return '-';
+    return list.map((w) => `${w.warna} ${this.formatNum(w.qty)}`).join(', ');
   }
 
   askDelete(order: Order) {
@@ -352,13 +405,44 @@ resetFilter() {
     };
 
     const editingId = this.editingId();
-    const { error } = editingId
-      ? await supabase.from('orders').update(payload).eq('id', editingId)
-      : await supabase.from('orders').insert(payload);
+    let orderId: string | null = editingId;
+    let saveError: string | null = null;
+
+    if (editingId) {
+      const { error } = await supabase.from('orders').update(payload).eq('id', editingId);
+      if (error) saveError = 'Gagal menyimpan order: ' + error.message;
+    } else {
+      const { data, error } = await supabase.from('orders').insert(payload).select('id').single();
+      if (error) saveError = 'Gagal menyimpan order: ' + error.message;
+      else orderId = data.id;
+    }
+
+    // Simpan rincian warna: hapus yang lama, tulis ulang (warna yang sama digabung, tak peduli kapital)
+    if (!saveError && orderId) {
+      const { error: delErr } = await supabase.from('order_warna').delete().eq('order_id', orderId);
+      if (delErr) {
+        saveError = 'Order tersimpan, tapi gagal memperbarui rincian warna: ' + delErr.message;
+      } else {
+        const merged = new Map<string, { warna: string; qty: number }>();
+        for (const r of this.fWarna()) {
+          const nama = r.warna.trim();
+          const q = Math.round(this.parseNum(r.qty) ?? 0);
+          if (!nama || q <= 0) continue;
+          const cur = merged.get(nama.toLowerCase());
+          if (cur) cur.qty += q;
+          else merged.set(nama.toLowerCase(), { warna: nama, qty: q });
+        }
+        const rows = [...merged.values()].map((r) => ({ order_id: orderId, warna: r.warna, qty: r.qty }));
+        if (rows.length > 0) {
+          const { error: insErr } = await supabase.from('order_warna').insert(rows);
+          if (insErr) saveError = 'Order tersimpan, tapi gagal menyimpan rincian warna: ' + insErr.message;
+        }
+      }
+    }
 
     this.saving.set(false);
-    if (error) {
-      this.errorMsg.set('Gagal menyimpan order: ' + error.message);
+    if (saveError) {
+      this.errorMsg.set(saveError);
       return;
     }
     this.errorMsg.set('');

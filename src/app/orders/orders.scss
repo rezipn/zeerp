@@ -373,3 +373,30 @@ td.act .btn-mini + .btn-mini {
     cursor: pointer;
   }
 }
+
+/* ===== Rincian warna per order ===== */
+.warna-editor {
+  grid-column: 1 / -1;
+}
+.warna-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.warna-row input.warna-nama {
+  flex: 2 1 0;
+  min-width: 0;
+}
+.warna-row input.warna-qty {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.warna-total {
+  font-size: 13px;
+  color: rgb(var(--text-rgb) / 0.7);
+  margin: 6px 0 0;
+}
+.warna-total.warn {
+  color: #f59e0b;
+}
