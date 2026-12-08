@@ -16,12 +16,15 @@
   @if (loading()) {
     <app-loader />
   } @else {
+    @if (!detailView()) {
     <div class="trace-tabs">
       <button type="button" class="trace-tab" [class.active]="tab() === 'order'" (click)="tab.set('order')">Jejak Order</button>
       <button type="button" class="trace-tab" [class.active]="tab() === 'lot'" (click)="tab.set('lot')">Telusur Lot</button>
     </div>
+    }
 
     @if (tab() === 'order') {
+      @if (!detailView()) {
       <section class="panel">
         <div class="form-grid form-grid-2">
           <label>
@@ -39,7 +42,7 @@
       <button type="button" class="combo-clear" (click)="clearOrder()" title="Hapus pilihan">✕</button>
     }
     @if (orderOpen()) {
-      <ul class="combo-list">
+      <ul class="combo-list" data-lenis-prevent>
         @if (orderOptions().length === 0) {
           <li class="combo-empty">Tidak ada order yang cocok.</li>
         } @else {
@@ -56,10 +59,18 @@
   </div>
 </label>
         </div>
+      </section>
+      }
 
+      @if (detailView()) {
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+          <h2>Jejak Order {{ selectedOrder()?.no_order ?? '' }}</h2>
+        </div>
         @if (loadingDetail()) {
           <app-loader />
         } @else if (selectedOrder(); as o) {
+        <section class="panel">
           <div class="trace-summary">
             <div class="trace-kpi">
               <span class="trace-kpi-label">Buyer</span>
@@ -94,8 +105,9 @@
               <span class="trace-kpi-value">{{ formatDate(o.target_selesai) }}</span>
             </div>
           </div>
+        </section>
         }
-      </section>
+      }
 
       @if (selectedOrder() && !loadingDetail()) {
         <section class="panel">
@@ -289,6 +301,7 @@
     }
 
     @if (tab() === 'lot') {
+      @if (!detailView()) {
       <section class="panel">
         <div class="form-grid form-grid-2">
           <label>
@@ -303,7 +316,7 @@
           @if (lotMaterialId()) {
             <label>
               No Lot
-              <select (change)="lotNo.set($any($event.target).value)">
+              <select (change)="lotNo.set($any($event.target).value); detailView.set(!!$any($event.target).value)">
                 <option value="" [selected]="!lotNo()">Pilih lot…</option>
                 @for (lot of lotOptions(); track lot) {
                   <option [value]="lot" [selected]="lot === lotNo()">{{ lot }}</option>
@@ -319,6 +332,15 @@
           <p class="hint">Sisa stok lot ini: <strong>{{ formatNum(lotSisa()) }}</strong></p>
         }
       </section>
+      } @else {
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+          <h2>Telusur Lot {{ lotNo() }}</h2>
+        </div>
+        @if (lotSisa() !== null) {
+          <p class="hint">Sisa stok lot ini: <strong>{{ formatNum(lotSisa()) }}</strong></p>
+        }
+      }
 
       @if (lotNo()) {
         <section class="panel">

@@ -25,6 +25,7 @@ interface ProductionRow {
   order_id: string;
   qty_selesai: number;
   catatan: string | null;
+  warna: string | null;
   created_at: string;
   orders: OrderRef | null;
 }
@@ -33,6 +34,7 @@ interface MovementSum {
   material_id: string | null;
   order_id: string | null;
   bagian: string | null;
+  warna: string | null;
   qty_masuk: number;
   qty_keluar: number;
   ref_id: string | null;
@@ -77,7 +79,7 @@ filteredBatches = computed(() => {
     if (sampai && tgl > sampai) return false;
     if (!k) return true;
     const teks =
-      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.catatan ?? ''}`.toLowerCase();
+      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.warna ?? ''} ${b.catatan ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -90,6 +92,7 @@ resetFilter() {
 }
 
   showForm = signal(false);
+  detailView = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);
   batchToDelete = signal<ProductionRow | null>(null);
@@ -99,6 +102,8 @@ resetFilter() {
   fOrderId = signal('');
   fQty = signal('');
   fCatatan = signal('');
+  fWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
 
   panelByPart = computed(() => {
     const map = new Map<string, Map<string, number>>();
@@ -123,6 +128,31 @@ resetFilter() {
       .sort((a, b) => a.bagian.localeCompare(b.bagian));
   }
 
+  // Stok panel per warna: kunci (order, warna). Warna kosong = pool lama (null).
+  panelByPartWarna = computed(() => {
+    const map = new Map<string, Map<string, number>>();
+    for (const m of this.panelMovements()) {
+      if (!m.order_id) continue;
+      const part = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
+      const key = `${m.order_id}|${m.warna ?? ''}`;
+      let parts = map.get(key);
+      if (!parts) {
+        parts = new Map<string, number>();
+        map.set(key, parts);
+      }
+      parts.set(part, (parts.get(part) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+    }
+    return map;
+  });
+
+  partsOfWarna(orderId: string, warna: string | null): PartQty[] {
+    const parts = this.panelByPartWarna().get(`${orderId}|${warna ?? ''}`);
+    if (!parts) return [];
+    return [...parts.entries()]
+      .map(([bagian, qty]) => ({ bagian, qty }))
+      .sort((a, b) => a.bagian.localeCompare(b.bagian));
+  }
+
   setsOf(orderId: string): number {
     const parts = this.partsOf(orderId);
     if (parts.length === 0) return 0;
@@ -135,9 +165,9 @@ resetFilter() {
     return parts.reduce((min, p) => (p.qty < min.qty ? p : min), parts[0]);
   }
 
-  wipStockOf(orderId: string): number {
+  wipStockOf(orderId: string, warna: string | null): number {
     return this.wipMovements()
-      .filter((m) => m.order_id === orderId)
+      .filter((m) => m.order_id === orderId && (m.warna ?? '') === (warna ?? ''))
       .reduce((sum, m) => sum + Number(m.qty_masuk) - Number(m.qty_keluar), 0);
   }
 
@@ -165,12 +195,13 @@ resetFilter() {
 
   // Stok panel yang tersedia untuk form: saat edit order yang sama,
   // potongan produksi lama dianggap kembali dulu (sesuai mutasi aslinya).
-  availablePartsOf(orderId: string): PartQty[] {
-    const parts = this.partsOf(orderId).map((p) => ({ ...p }));
+  availablePartsOf(orderId: string, warna: string | null): PartQty[] {
+    const parts = this.partsOfWarna(orderId, warna).map((p) => ({ ...p }));
     const editing = this.editingBatch();
     if (editing && editing.order_id === orderId) {
       for (const m of this.panelMovements()) {
         if (m.ref_id !== editing.id) continue;
+        if ((m.warna ?? '') !== (warna ?? '')) continue;
         const part = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
         const found = parts.find((p) => p.bagian === part);
         if (found) found.qty += Number(m.qty_keluar);
@@ -199,7 +230,7 @@ resetFilter() {
     const id = this.fOrderId();
     if (!id) return null;
     const qty = Math.round(this.parseNum(this.fQty()) ?? 0);
-    return this.availablePartsOf(id).map((p) => ({
+    return this.availablePartsOf(id, this.fWarna().trim() || null).map((p) => ({
       bagian: p.bagian,
       tersedia: p.qty,
       terpotong: Math.min(qty, Math.max(0, p.qty)),
@@ -263,7 +294,7 @@ resetFilter() {
       supabase.from('bom_items').select('*, materials(kode, nama, jenis, satuan)'),
       supabase
         .from('stock_movements')
-        .select('material_id, order_id, bagian, qty_masuk, qty_keluar, ref_id')
+        .select('material_id, order_id, bagian, warna, qty_masuk, qty_keluar, ref_id')
         .eq('jenis', 'panel'),
       supabase
         .from('stock_movements')
@@ -271,7 +302,7 @@ resetFilter() {
         .eq('jenis', 'bahan'),
       supabase
         .from('stock_movements')
-        .select('material_id, order_id, qty_masuk, qty_keluar')
+        .select('material_id, order_id, warna, qty_masuk, qty_keluar')
         .eq('jenis', 'wip'),
     ]);
 
@@ -300,25 +331,55 @@ resetFilter() {
   }
 
   toggleForm() {
-    const open = !this.showForm();
-    this.showForm.set(open);
-    if (open) requestAnimationFrame(() => this.animateFormIn());
-  }
-
-  pickOrder(id: string) {
-    this.fOrderId.set(id);
-    if (!this.showForm()) {
-      this.showForm.set(true);
-      requestAnimationFrame(() => this.animateFormIn());
+    if (this.detailView()) {
+      this.exitDetail();
+    } else {
+      this.enterDetail();
     }
   }
 
-  startEdit(batch: ProductionRow) {
+  enterDetail(orderId?: string) {
+    this.resetForm();
+    if (orderId) void this.onOrderChange(orderId);
+    this.detailView.set(true);
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  exitDetail() {
+    this.editingId.set(null);
+    this.resetForm();
+    this.detailView.set(false);
+    this.showForm.set(false);
+  }
+
+  pickOrder(id: string) {
+    this.enterDetail(id);
+  }
+
+  async onOrderChange(orderId: string) {
+    this.fOrderId.set(orderId);
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
+  }
+
+  async startEdit(batch: ProductionRow) {
     this.editingId.set(batch.id);
     this.fTanggal.set(batch.tanggal);
     this.fOrderId.set(batch.order_id);
     this.fQty.set(this.formatNum(Number(batch.qty_selesai)));
     this.fCatatan.set(batch.catatan ?? '');
+    this.fWarna.set(batch.warna ?? '');
+    await this.onOrderChange(batch.order_id);
+    this.detailView.set(true);
     this.showForm.set(true);
     requestAnimationFrame(() => {
       this.animateFormIn();
@@ -327,9 +388,7 @@ resetFilter() {
   }
 
   cancelEdit() {
-    this.editingId.set(null);
-    this.resetForm();
-    this.showForm.set(false);
+    this.exitDetail();
   }
 
   resetForm() {
@@ -337,6 +396,8 @@ resetFilter() {
     this.fOrderId.set('');
     this.fQty.set('');
     this.fCatatan.set('');
+    this.fWarna.set('');
+    this.orderWarnaList.set([]);
   }
 
   askDelete(batch: ProductionRow) {
@@ -351,7 +412,7 @@ resetFilter() {
     const batch = this.batchToDelete();
     if (!batch) return;
 
-    const wip = this.wipStockOf(batch.order_id);
+    const wip = this.wipStockOf(batch.order_id, batch.warna ?? null);
     if (wip < Number(batch.qty_selesai)) {
       this.batchToDelete.set(null);
       this.errorMsg.set(
@@ -458,10 +519,10 @@ resetFilter() {
     });
   }
 
-  buildMovements(batchId: string, order: OrderRef, qtyInt: number): Record<string, unknown>[] {
+  buildMovements(batchId: string, order: OrderRef, qtyInt: number, warna: string | null): Record<string, unknown>[] {
     // Qty selesai bebas (tidak dibatasi set lengkap), tapi potongan per
     // bagian tidak pernah melebihi stok bagian itu — tidak ada stok minus.
-    const parts = this.availablePartsOf(order.id);
+    const parts = this.availablePartsOf(order.id, warna);
     const movements: Record<string, unknown>[] = [
       ...parts
         .map((p) => ({ bagian: p.bagian, keluar: Math.min(qtyInt, Math.max(0, p.qty)) }))
@@ -473,6 +534,7 @@ resetFilter() {
         order_id: order.id,
         gudang_asal: 'Cutting',
         bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
+        warna,
         qty_masuk: 0,
         qty_keluar: p.keluar,
         sumber_transaksi: 'produksi',
@@ -484,6 +546,7 @@ resetFilter() {
         jenis: 'wip',
         material_id: null,
         order_id: order.id,
+        warna,
         gudang_tujuan: 'Produksi',
         qty_masuk: qtyInt,
         qty_keluar: 0,
@@ -532,7 +595,7 @@ resetFilter() {
     // Saat edit: qty tidak boleh dikurangi di bawah yang sudah dipakai Finishing & QC
     if (editing) {
       const oldQty = Number(editing.qty_selesai);
-      const wip = this.wipStockOf(editing.order_id);
+      const wip = this.wipStockOf(editing.order_id, editing.warna ?? null);
       const sudahQc = oldQty - wip;
       if (editing.order_id === order.id && qtyInt < sudahQc) {
         this.errorMsg.set(
@@ -554,6 +617,7 @@ resetFilter() {
       order_id: order.id,
       qty_selesai: qtyInt,
       catatan: this.fCatatan().trim() || null,
+      warna: this.fWarna().trim() || null,
     };
 
     if (editing) {
@@ -566,7 +630,7 @@ resetFilter() {
         this.errorMsg.set('Gagal mengganti mutasi stok lama: ' + delErr.message);
         return;
       }
-      const movements = this.buildMovements(editing.id, order, qtyInt);
+      const movements = this.buildMovements(editing.id, order, qtyInt, this.fWarna().trim() || null);
       const { error: movErr } = await supabase.from('stock_movements').insert(movements);
       if (movErr) {
         this.saving.set(false);
@@ -594,7 +658,7 @@ resetFilter() {
         return;
       }
       const batchId = (data as { id: string }).id;
-      const movements = this.buildMovements(batchId, order, qtyInt);
+      const movements = this.buildMovements(batchId, order, qtyInt, this.fWarna().trim() || null);
       const { error: movErr } = await supabase.from('stock_movements').insert(movements);
       if (movErr) {
         this.saving.set(false);
@@ -620,7 +684,7 @@ resetFilter() {
       ease: 'inQuad',
     });
     setTimeout(() => {
-      this.showForm.set(false);
+      this.exitDetail();
       if (!editing) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }

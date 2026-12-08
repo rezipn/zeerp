@@ -287,3 +287,37 @@ table {
     cursor: pointer;
   }
 }
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.btn-back {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgb(var(--surface-rgb) / 0.22);
+  background: rgb(var(--surface-rgb) / 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: rgb(var(--surface-rgb) / 0.12);
+  }
+}
+
+.sisa-warna-line {
+  font-size: 12px;
+  opacity: 0.75;
+  margin-top: 2px;
+}

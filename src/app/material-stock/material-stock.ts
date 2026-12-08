@@ -79,6 +79,7 @@ resetFilter() {
 }
 
   selectedMaterialId = signal<string | null>(null);
+  detailView = signal(false);
   gudangFilter = signal<GudangFilter>('Semua');
 
   readonly gudangTabs: GudangFilter[] = ['Semua', 'Fabric', 'Asesoris'];
@@ -158,16 +159,18 @@ resetFilter() {
   }
 
   selectMaterial(id: string) {
-  if (this.selectedMaterialId() === id) {
-    this.selectedMaterialId.set(null);
-    return;
-  }
-  this.selectedMaterialId.set(id);
+    this.selectedMaterialId.set(id);
+    this.detailView.set(true);
     requestAnimationFrame(() => {
       if (document.querySelector('.stock-card-panel')) {
-        animate('.stock-card-panel', { opacity: [0.4, 1], y: [6, 0], duration: 300, ease: 'outQuad' });
+        animate('.stock-card-panel', { opacity: [0, 1], y: [12, 0], duration: 320, ease: 'outQuad' });
       }
     });
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.selectedMaterialId.set(null);
   }
 
   rackLabel(gudang: string | null, rak: string | null): string {

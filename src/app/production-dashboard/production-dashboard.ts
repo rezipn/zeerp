@@ -105,6 +105,7 @@ export class ProductionDashboard implements OnInit {
   loading = signal(true);
   errorMsg = signal('');
   selectedOrderId = signal('');
+  detailView = signal(false);
 
   // Pencarian order di pemilih order (ketik no order / kode / nama style / buyer).
   orderQuery = signal('');
@@ -307,10 +308,6 @@ export class ProductionDashboard implements OnInit {
     if (!aktif.some((o) => o.id === this.selectedOrderId())) {
       this.selectedOrderId.set(aktif[0].id);
     }
-    const sel = aktif.find((o) => o.id === this.selectedOrderId()) ?? aktif[0];
-    this.orderQuery.set(
-      `${sel.no_order} — ${sel.styles?.kode ?? ''} ${sel.styles?.nama ?? ''}`.trim(),
-    );
 
     // Daily hanya untuk order aktif (membatasi jumlah baris yang ditarik),
     // lalu hourly hanya untuk daily tersebut (pola production-hourly).
@@ -359,7 +356,13 @@ export class ProductionDashboard implements OnInit {
       o ? `${o.no_order} — ${o.styles?.kode ?? ''} ${o.styles?.nama ?? ''}`.trim() : '',
     );
     this.orderOpen.set(false);
+    this.detailView.set(true);
   }
+
+  exitDetail() {
+  this.detailView.set(false);
+  this.orderQuery.set('');
+}
 
   closeOrderSoon() {
     // Tutup setelah klik opsi sempat jalan (blur terjadi sebelum click).

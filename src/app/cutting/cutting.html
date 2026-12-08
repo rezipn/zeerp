@@ -27,7 +27,7 @@
           </label>
           <label>
             Order
-            <select (change)="fOrderId.set($any($event.target).value)">
+            <select (change)="onOrderChange($any($event.target).value)">
               <option value="" [selected]="!fOrderId()">Pilih order…</option>
               @for (o of orders(); track o.id) {
                 <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
@@ -36,12 +36,21 @@
           </label>
           <label>
             Bahan
-            <select (change)="fMaterialId.set($any($event.target).value); fLokasi.set('')">
+            <select (change)="onMaterialChange($any($event.target).value)">
               <option value="" [selected]="!fMaterialId()">Pilih bahan…</option>
               @for (m of materials(); track m.id) {
                 <option [value]="m.id" [selected]="m.id === fMaterialId()">{{ m.kode }} — {{ m.nama }} ({{ m.satuan }})</option>
               }
             </select>
+          </label>
+          <label>
+            Warna
+            <input type="text" list="cutting-warna-list" placeholder="cth: Hitam" [value]="fWarna()" (input)="fWarna.set($any($event.target).value)" />
+            <datalist id="cutting-warna-list">
+              @for (w of orderWarnaList(); track w) {
+                <option [value]="w"></option>
+              }
+            </datalist>
           </label>
           @if (selectedMaterial()) {
             <label>
@@ -121,32 +130,30 @@
       @if (batches().length === 0) {
         <p class="muted">Belum ada cutting. Catat cutting pertama lewat tombol "+ Cutting Baru".</p>
       } @else {
-
         <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No order, style, bahan, rincian…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="No order, style, bahan, rincian…" [value]="q()" (input)="q.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Order</span>
+            <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+              <option value="">Semua order</option>
+              @for (o of orders(); track o.id) {
+                <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Tanggal dari</span>
+            <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+          </label>
+          <label>
+            <span>Tanggal sampai</span>
+            <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+          </label>
+          <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -154,6 +161,7 @@
                 <th>Tanggal</th>
                 <th>Order</th>
                 <th>Bahan</th>
+                <th>Warna</th>
                 <th>Terpakai</th>
                 <th>Hasil Panel</th>
                 <th>Sisa Kembali</th>
@@ -167,6 +175,7 @@
                   <td>{{ formatDate(b.tanggal) }}</td>
                   <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
                   <td>{{ b.materials?.kode }} {{ b.materials?.nama }}</td>
+                  <td>{{ b.warna ?? '-' }}</td>
                   <td>{{ formatNum(b.qty_bahan_terpakai) }} {{ b.materials?.satuan }}</td>
                   <td>
                     <strong>{{ formatNum(b.qty_hasil) }} pcs</strong>
@@ -185,14 +194,14 @@
                       <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
                       <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
                     </div>
-</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="8" class="muted">Tidak ada cutting yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="9" class="muted">Tidak ada cutting yang cocok dengan pencarian/filter.</td>
+                </tr>
+              }
+            </tbody>
           </table>
         </div>
       }

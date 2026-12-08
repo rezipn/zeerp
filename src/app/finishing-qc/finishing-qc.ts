@@ -20,12 +20,14 @@ interface QcRow {
   qty_repair: number;
   alasan_reject: string | null;
   catatan: string | null;
+  warna: string | null;
   created_at: string;
   orders: OrderRef | null;
 }
 
 interface MovementSum {
   order_id: string | null;
+  warna: string | null;
   qty_masuk: number;
   qty_keluar: number;
 }
@@ -61,7 +63,7 @@ filteredBatches = computed(() => {
     if (sampai && tgl > sampai) return false;
     if (!k) return true;
     const teks =
-      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.alasan_reject ?? ''} ${b.catatan ?? ''}`.toLowerCase();
+      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.warna ?? ''} ${b.alasan_reject ?? ''} ${b.catatan ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -74,6 +76,7 @@ resetFilter() {
 }
 
   showForm = signal(false);
+  detailView = signal(false);
   saving = signal(false);
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
   fOrderId = signal('');
@@ -82,12 +85,25 @@ resetFilter() {
   fRepair = signal('');
   fAlasan = signal('');
   fCatatan = signal('');
+  fWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
 
   wipStock = computed(() => {
     const map = new Map<string, number>();
     for (const m of this.wipMovements()) {
       if (!m.order_id) continue;
       map.set(m.order_id, (map.get(m.order_id) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+    }
+    return map;
+  });
+
+  // WIP per warna: kunci (order, warna). Warna kosong = pool lama (null).
+  wipStockWarna = computed(() => {
+    const map = new Map<string, number>();
+    for (const m of this.wipMovements()) {
+      if (!m.order_id) continue;
+      const key = `${m.order_id}|${m.warna ?? ''}`;
+      map.set(key, (map.get(key) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
     }
     return map;
   });
@@ -102,7 +118,8 @@ resetFilter() {
 
   wipAvailable = computed(() => {
     const id = this.fOrderId();
-    return id ? (this.wipStock().get(id) ?? 0) : null;
+    if (!id) return null;
+    return this.wipStockWarna().get(`${id}|${this.fWarna().trim() || ''}`) ?? 0;
   });
 
   async ngOnInit() {
@@ -115,7 +132,7 @@ resetFilter() {
         .from('orders')
         .select('id, no_order, style_id, status, styles(kode, nama)')
         .order('created_at', { ascending: false }),
-      supabase.from('stock_movements').select('order_id, qty_masuk, qty_keluar').eq('jenis', 'wip'),
+      supabase.from('stock_movements').select('order_id, warna, qty_masuk, qty_keluar').eq('jenis', 'wip'),
     ]);
 
     if (batchesRes.error || ordersRes.error || wipRes.error) {
@@ -134,17 +151,49 @@ resetFilter() {
   }
 
   toggleForm() {
-    const open = !this.showForm();
-    this.showForm.set(open);
-    if (open) requestAnimationFrame(() => this.animateFormIn());
+    if (this.detailView()) {
+      this.exitDetail();
+    } else {
+      this.enterDetail();
+    }
+  }
+
+  enterDetail(orderId?: string) {
+    if (orderId) void this.onOrderChange(orderId);
+    this.detailView.set(true);
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.showForm.set(false);
+    this.fOrderId.set('');
+    this.fLulus.set('');
+    this.fReject.set('');
+    this.fRepair.set('');
+    this.fAlasan.set('');
+    this.fCatatan.set('');
+    this.fWarna.set('');
+    this.orderWarnaList.set([]);
   }
 
   pickOrder(id: string) {
-    this.fOrderId.set(id);
-    if (!this.showForm()) {
-      this.showForm.set(true);
-      requestAnimationFrame(() => this.animateFormIn());
+    this.enterDetail(id);
+  }
+
+  async onOrderChange(orderId: string) {
+    this.fOrderId.set(orderId);
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
     }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
   }
 
   animateFormIn() {
@@ -247,6 +296,7 @@ resetFilter() {
         qty_repair: repair,
         alasan_reject: this.fAlasan().trim() || null,
         catatan: this.fCatatan().trim() || null,
+        warna: this.fWarna().trim() || null,
       })
       .select('*, orders(no_order, style_id, status, styles(kode, nama))')
       .single();
@@ -259,12 +309,14 @@ resetFilter() {
 
     const batch = data as QcRow;
     const movements: Record<string, unknown>[] = [];
+    const warna = this.fWarna().trim() || null;
     if (lulus + reject > 0) {
       movements.push({
         tanggal: this.fTanggal(),
         jenis: 'wip',
         material_id: null,
         order_id: order.id,
+        warna,
         gudang_asal: 'Produksi',
         qty_masuk: 0,
         qty_keluar: lulus + reject,
@@ -279,6 +331,7 @@ resetFilter() {
         jenis: 'fg',
         material_id: null,
         order_id: order.id,
+        warna,
         gudang_tujuan: 'Gudang FG',
         qty_masuk: lulus,
         qty_keluar: 0,
@@ -293,6 +346,7 @@ resetFilter() {
         jenis: 'sisa',
         material_id: null,
         order_id: order.id,
+        warna,
         gudang_tujuan: 'Gudang Barang Sisa',
         qty_masuk: reject,
         qty_keluar: 0,
@@ -320,7 +374,7 @@ resetFilter() {
     if (lulus + reject > 0) {
       this.wipMovements.update((list) => [
         ...list,
-        { order_id: order.id, qty_masuk: 0, qty_keluar: lulus + reject },
+        { order_id: order.id, warna: this.fWarna().trim() || null, qty_masuk: 0, qty_keluar: lulus + reject },
       ]);
     }
     if (movErr) {
@@ -334,6 +388,7 @@ resetFilter() {
     this.fRepair.set('');
     this.fAlasan.set('');
     this.fCatatan.set('');
+    this.fWarna.set('');
 
     animate('.qc-form-panel', {
       opacity: [1, 0],
@@ -342,7 +397,7 @@ resetFilter() {
       ease: 'inQuad',
     });
     setTimeout(() => {
-      this.showForm.set(false);
+      this.exitDetail();
       requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }

@@ -24,7 +24,7 @@
 
     <nav>
       <a
-        class="nav-item"
+        class="nav-item nav-ikon"
         routerLink="/dashboard"
         routerLinkActive="active"
         (click)="closeSidebar()"
@@ -32,7 +32,7 @@
         <span class="dot"></span> Dashboard
       </a>
       <a
-  class="nav-item"
+  class="nav-item nav-ikon"
   routerLink="/panduan"
   routerLinkActive="active"
   (click)="closeSidebar()"
@@ -57,7 +57,7 @@
               >
             }
             <a
-              class="nav-item"
+              class="nav-item nav-ikon"
               routerLink="/master/smv"
               routerLinkActive="active"
               (click)="closeSidebar()"
@@ -65,7 +65,7 @@
             >
             @if (profile.canAccess(['admin'])) {
               <a
-                class="nav-item"
+                class="nav-item nav-ikon"
                 routerLink="/admin/users"
                 routerLinkActive="active"
                 (click)="closeSidebar()"
@@ -142,7 +142,7 @@
 }
             @if (profile.canAccess(['admin', 'manager', 'merchandiser', 'ppic', 'warehouse', 'fg', 'cutting', 'produksi', 'qc'])) {
               <a
-                class="nav-item"
+                class="nav-item nav-khusus"
                 routerLink="/operasional/tugas"
                 routerLinkActive="active"
                 (click)="closeSidebar()"
@@ -151,7 +151,7 @@
             }
             @if (profile.canAccess(['admin', 'manager', 'ppic'])) {
               <a
-                class="nav-item"
+                class="nav-item nav-khusus"
                 routerLink="/operasional/dashboard-produksi"
                 routerLinkActive="active"
                 (click)="closeSidebar()"

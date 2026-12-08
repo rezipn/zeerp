@@ -6,7 +6,7 @@
     </div>
     @if (profile.canAccess(['admin', 'fg', 'merchandiser'])) {
       <button type="button" class="btn-primary" (click)="toggleForm()">
-        {{ showForm() ? 'Tutup' : '+ Invoice Baru' }}
+        {{ detailView() ? 'Tutup' : '+ Invoice Baru' }}
       </button>
     }
   </header>
@@ -18,48 +18,12 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <section class="panel">
-      <h2>Ringkasan per Order</h2>
-      @if (summaryRows().length === 0) {
-        <p class="muted">Belum ada order dengan harga per pcs. Isi harga dulu di menu Order &amp; Style.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Buyer</th>
-                <th>Style</th>
-                <th>Nilai Order</th>
-                <th>Terkirim</th>
-                <th>Nilai Terkirim</th>
-                <th>Terinvoice</th>
-                <th>Sisa Tagihan</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of summaryRows(); track row.id) {
-                <tr>
-                  <td class="kode-cell">{{ row.no_order }}</td>
-                  <td>{{ row.buyers?.nama ?? '-' }}</td>
-                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td>{{ formatMoney(row.nilaiOrder, row.mata_uang) }}</td>
-                  <td>{{ formatNum(row.terkirimPcs) }} pcs</td>
-                  <td>{{ formatMoney(row.nilaiTerkirim, row.mata_uang) }}</td>
-                  <td>{{ formatMoney(row.terinvoice, row.mata_uang) }}</td>
-                  <td><strong>{{ formatMoney(row.sisaTagihan, row.mata_uang) }}</strong></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="hint">Terinvoice dihitung dari subtotal invoice (sebelum pajak). Sisa Tagihan = Nilai Terkirim − Terinvoice.</p>
-      }
-    </section>
-
-    @if (showForm() && profile.canAccess(['admin', 'fg', 'merchandiser'])) {
+    @if (detailView() && profile.canAccess(['admin', 'fg', 'merchandiser'])) {
       <section class="panel invoice-form-panel">
-        <h2>{{ editingId() ? 'Edit Invoice' : 'Invoice Baru' }}</h2>
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+          <h2>{{ editingId() ? 'Edit Invoice' : 'Invoice Baru' }}</h2>
+        </div>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -74,7 +38,7 @@
             <select (change)="fShipmentId.set($any($event.target).value)">
               <option value="" [selected]="!fShipmentId()">Pilih pengiriman…</option>
               @for (s of availableShipments(); track s.id) {
-                <option [value]="s.id" [selected]="s.id === fShipmentId()">{{ sjNumber(s) }} — {{ s.orders?.no_order }} ({{ formatNum(s.qty_kirim) }} pcs)</option>
+                <option [value]="s.id" [selected]="s.id === fShipmentId()">{{ sjNumber(s) }} — {{ s.orders?.no_order }}{{ s.warna ? ' (' + s.warna + ')' : '' }} ({{ formatNum(s.qty_kirim) }} pcs)</option>
               }
             </select>
           </label>
@@ -85,7 +49,7 @@
 
           @if (selectedShipment(); as s) {
             <div class="preview-box">
-              <p class="preview-title">{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }} {{ s.orders?.styles?.nama }}</p>
+              <p class="preview-title">{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }} {{ s.orders?.styles?.nama }}{{ s.warna ? ' — Warna ' + s.warna : '' }}</p>
               <p class="preview-line">Qty kirim: <strong>{{ formatNum(s.qty_kirim) }} pcs</strong> × {{ formatMoney(s.orders?.harga_pcs ?? 0, s.orders?.mata_uang ?? 'IDR') }} = <strong>{{ formatMoney(subtotal(), s.orders?.mata_uang ?? 'IDR') }}</strong></p>
               @if (s.orders?.harga_pcs === null || s.orders?.harga_pcs === undefined) {
                 <p class="preview-line warn">Order ini belum punya harga per pcs — isi dulu di Order &amp; Style.</p>
@@ -145,78 +109,117 @@
           }
         </div>
       </section>
-    }
-
-    <section class="panel">
-      @if (invoices().length === 0) {
-        <p class="muted">Belum ada invoice. Buat invoice pertama lewat tombol "+ Invoice Baru".</p>
-      } @else {
-        <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No invoice, no order, no SJ…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-        <div class="table-wrap">
-          <table class="batch-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>No Invoice</th>
-                <th>Order / SJ</th>
-                <th>Qty</th>
-                <th>Subtotal</th>
-                <th>Total Tagihan</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (inv of filteredInvoices(); track inv.id) {
+    } @else {
+      <section class="panel">
+        <h2>Ringkasan per Order</h2>
+        @if (summaryRows().length === 0) {
+          <p class="muted">Belum ada order dengan harga per pcs. Isi harga dulu di menu Order &amp; Style.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDate(inv.tanggal) }}</td>
-                  <td>{{ inv.no_invoice }}</td>
-                  <td>{{ inv.orders?.no_order }} / {{ sjNumber(inv.shipments) }}</td>
-                  <td>{{ formatNum(inv.qty) }} pcs</td>
-                  <td>{{ formatMoney(inv.subtotal, inv.mata_uang) }}</td>
-                  <td><strong>{{ formatMoney(inv.total, inv.mata_uang) }}</strong></td>
-                  <td class="act">
-                    <div class="act-btns">
-                      @if (profile.canAccess(['admin', 'fg', 'merchandiser'])) {
-                        <button type="button" class="btn-mini" (click)="startEdit(inv)">Edit</button>
-                        <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
-                      }
-                      <button type="button" class="btn-mini btn-print" (click)="printInv(inv)">Cetak</button>
-</div>
-</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="7" class="muted">Tidak ada invoice yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
-          </table>
-        </div>
-      }
-    </section>
+                  <th>Order</th>
+                  <th>Buyer</th>
+                  <th>Style</th>
+                  <th>Nilai Order</th>
+                  <th>Terkirim</th>
+                  <th>Nilai Terkirim</th>
+                  <th>Terinvoice</th>
+                  <th>Sisa Tagihan</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of summaryRows(); track row.id) {
+                  <tr>
+                    <td class="kode-cell">{{ row.no_order }}</td>
+                    <td>{{ row.buyers?.nama ?? '-' }}</td>
+                    <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                    <td>{{ formatMoney(row.nilaiOrder, row.mata_uang) }}</td>
+                    <td>{{ formatNum(row.terkirimPcs) }} pcs</td>
+                    <td>{{ formatMoney(row.nilaiTerkirim, row.mata_uang) }}</td>
+                    <td>{{ formatMoney(row.terinvoice, row.mata_uang) }}</td>
+                    <td><strong>{{ formatMoney(row.sisaTagihan, row.mata_uang) }}</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">Terinvoice dihitung dari subtotal invoice (sebelum pajak). Sisa Tagihan = Nilai Terkirim − Terinvoice.</p>
+        }
+      </section>
+
+      <section class="panel">
+        @if (invoices().length === 0) {
+          <p class="muted">Belum ada invoice. Buat invoice pertama lewat tombol "+ Invoice Baru".</p>
+        } @else {
+          <div class="filter-bar">
+            <label class="filter-search">
+              <span>Cari</span>
+              <input type="search" placeholder="No invoice, no order, no SJ, warna…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Order</span>
+              <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+                <option value="">Semua order</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Tanggal dari</span>
+              <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Tanggal sampai</span>
+              <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>No Invoice</th>
+                  <th>Order / SJ</th>
+                  <th>Qty</th>
+                  <th>Subtotal</th>
+                  <th>Total Tagihan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (inv of filteredInvoices(); track inv.id) {
+                  <tr>
+                    <td>{{ formatDate(inv.tanggal) }}</td>
+                    <td>{{ inv.no_invoice }}</td>
+                    <td>{{ inv.orders?.no_order }} / {{ sjNumber(inv.shipments) }}{{ inv.shipments?.warna ? ' (' + inv.shipments!.warna + ')' : '' }}</td>
+                    <td>{{ formatNum(inv.qty) }} pcs</td>
+                    <td>{{ formatMoney(inv.subtotal, inv.mata_uang) }}</td>
+                    <td><strong>{{ formatMoney(inv.total, inv.mata_uang) }}</strong></td>
+                    <td class="act">
+                      <div class="act-btns">
+                        @if (profile.canAccess(['admin', 'fg', 'merchandiser'])) {
+                          <button type="button" class="btn-mini" (click)="startEdit(inv)">Edit</button>
+                          <button type="button" class="btn-mini btn-danger" (click)="askDelete(inv)">Hapus</button>
+                        }
+                        <button type="button" class="btn-mini btn-print" (click)="printInv(inv)">Cetak</button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="muted">Tidak ada invoice yang cocok dengan pencarian/filter.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
 
   @if (invoiceToDelete(); as inv) {
@@ -266,7 +269,7 @@
       <div class="inv-box-head">Kepada Yth.</div>
       <div class="inv-box-body">
         <strong>{{ inv.orders?.buyers?.nama ?? '-' }}</strong>
-        <div>No Order: {{ inv.orders?.no_order ?? '-' }} &nbsp;|&nbsp; Surat Jalan: {{ sjNumber(inv.shipments) }}</div>
+        <div>No Order: {{ inv.orders?.no_order ?? '-' }} &nbsp;|&nbsp; Surat Jalan: {{ sjNumber(inv.shipments) }}@if (inv.shipments?.warna) { &nbsp;|&nbsp; Warna: {{ inv.shipments!.warna }} }</div>
       </div>
     </div>
 

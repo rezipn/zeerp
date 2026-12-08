@@ -45,12 +45,21 @@
           </label>
           <label>
             Order
-            <select (change)="nOrderId.set($any($event.target).value)">
+            <select (change)="onOrderChange($any($event.target).value)">
               <option value="" [selected]="!nOrderId()">Tanpa order (monitoring saja)</option>
               @for (o of ordersOfStyle(); track o.id) {
                 <option [value]="o.id" [selected]="o.id === nOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
+          </label>
+          <label>
+            Warna
+            <input type="text" list="hourly-warna-list" placeholder="cth: Hitam" [value]="nWarna()" (input)="nWarna.set($any($event.target).value)" />
+            <datalist id="hourly-warna-list">
+              @for (w of orderWarnaList(); track w) {
+                <option [value]="w"></option>
+              }
+            </datalist>
           </label>
           <label>
             MP (operator)
@@ -87,7 +96,7 @@
         <div class="filter-bar">
           <label class="filter-search">
             <span>Cari</span>
-            <input type="search" placeholder="Line, style, order, remarks…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            <input type="search" placeholder="Line, style, order, warna, remarks…" [value]="q()" (input)="q.set($any($event.target).value)" />
           </label>
           <label>
             <span>Line</span>
@@ -115,6 +124,7 @@
                 <th>Line</th>
                 <th>Style</th>
                 <th>Order</th>
+                <th>Warna</th>
                 <th>SMV</th>
                 <th>MP</th>
                 <th>Minutes</th>
@@ -152,6 +162,13 @@
                       </select>
                     } @else {
                       {{ row.orders?.no_order ?? '-' }}
+                    }
+                  </td>
+                  <td>
+                    @if (row.status === 'draft' && canWrite()) {
+                      <input class="cell-input" type="text" placeholder="warna…" [value]="row.warna ?? ''" (change)="saveDailyField(row, 'warna', $any($event.target).value)" />
+                    } @else {
+                      {{ row.warna ?? '-' }}
                     }
                   </td>
                   <td>
@@ -223,13 +240,13 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="30" class="muted">Tidak ada baris yang cocok dengan pencarian/filter.</td>
+                  <td colspan="31" class="muted">Tidak ada baris yang cocok dengan pencarian/filter.</td>
                 </tr>
               }
             </tbody>
             <tfoot>
               <tr class="total-row">
-                <td colspan="10">TOTAL</td>
+                <td colspan="11">TOTAL</td>
                 @for (j of [1,2,3,4,5,6,7,8,9,10,11,12]; track j) {
                   <td></td>
                 }
@@ -253,7 +270,7 @@
       <div class="confirm-box">
         <h3>Tutup Hari — Line {{ r.lines?.nama }}?</h3>
         <p>
-          Total <strong>{{ formatNum(totalOf(r)) }} pcs</strong> ({{ r.styles?.kode }} {{ r.styles?.nama }}) akan diposting sebagai produksi order {{ r.orders?.no_order }}.
+          Total <strong>{{ formatNum(totalOf(r)) }} pcs</strong> ({{ r.styles?.kode }} {{ r.styles?.nama }}) akan diposting sebagai produksi order {{ r.orders?.no_order }}{{ r.warna ? ' — warna ' + r.warna : '' }}.
           Panel per bagian dan aksesoris terpotong sebatas stok, hasil masuk WIP untuk Finishing & QC.
         </p>
         <div class="confirm-actions">

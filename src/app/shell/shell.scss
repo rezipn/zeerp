@@ -494,3 +494,116 @@ a.nav-item:hover {
 .topbar app-notifications {
   margin-left: auto;
 }
+/* ===== Penanda menu spesial — campuran bentuk ===== */
+
+/* Bintang: Dashboard & Dashboard Produksi */
+.nav-item[href$='/dashboard'] .dot,
+.nav-item[href$='/operasional/dashboard-produksi'] .dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: #f59e0b;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  animation: bintang-kelip 2.2s ease-in-out infinite;
+}
+
+.nav-item[href$='/dashboard'].active .dot,
+.nav-item[href$='/operasional/dashboard-produksi'].active .dot {
+  background: #fbbf24;
+}
+
+/* Hati: Panduan & Tugas */
+.nav-item[href$='/panduan'] .dot,
+.nav-item[href$='/operasional/tugas'] .dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: #f472b6;
+  clip-path: polygon(50% 95%, 5% 45%, 0% 25%, 10% 8%, 28% 2%, 42% 8%, 50% 18%, 58% 8%, 72% 2%, 90% 8%, 100% 25%, 95% 45%);
+  animation: hati-detak 1.6s ease-in-out infinite;
+}
+
+.nav-item[href$='/panduan'].active .dot,
+.nav-item[href$='/operasional/tugas'].active .dot {
+  background: #f9a8d4;
+}
+
+/* Berlian: SMV */
+.nav-item[href$='/master/smv'] .dot {
+  width: 13px;
+  height: 11px;
+  border-radius: 0;
+  background: #38bdf8;
+  clip-path: polygon(20% 0%, 80% 0%, 100% 35%, 50% 100%, 0% 35%);
+  animation: berlian-kilau 2.4s ease-in-out infinite;
+}
+
+.nav-item[href$='/master/smv'].active .dot {
+  background: #7dd3fc;
+}
+
+/* Kotak: Kelola User */
+.nav-item[href$='/admin/users'] .dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: #f59e0b;
+  animation: kotak-denyut 2.6s ease-in-out infinite;
+}
+
+.nav-item[href$='/admin/users'].active .dot {
+  background: #fbbf24;
+}
+
+@keyframes bintang-kelip {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.3) rotate(18deg);
+    opacity: 0.7;
+  }
+}
+
+@keyframes hati-detak {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.3);
+  }
+  30% {
+    transform: scale(1.1);
+  }
+  45% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(1);
+  }
+}
+
+@keyframes berlian-kilau {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2) rotate(-8deg);
+    opacity: 0.75;
+  }
+}
+
+@keyframes kotak-denyut {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.18);
+  }
+}

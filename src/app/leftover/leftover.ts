@@ -19,6 +19,7 @@ interface SisaMovement {
   qty_keluar: number;
   sumber_transaksi: string | null;
   catatan: string | null;
+  warna: string | null;
   created_at: string;
   orders: OrderRef | null;
 }
@@ -53,7 +54,7 @@ filteredMovements = computed(() => {
     if (sampai && tgl > sampai) return false;
     if (!k) return true;
     const teks =
-      `${m.orders?.no_order ?? ''} ${m.orders?.styles?.kode ?? ''} ${this.sumberLabel(m.sumber_transaksi)} ${m.sumber_transaksi ?? ''} ${m.catatan ?? ''}`.toLowerCase();
+      `${m.orders?.no_order ?? ''} ${m.orders?.styles?.kode ?? ''} ${m.warna ?? ''} ${this.sumberLabel(m.sumber_transaksi)} ${m.sumber_transaksi ?? ''} ${m.catatan ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -66,11 +67,16 @@ resetFilter() {
 }
 
   showForm = signal(false);
+  detailView = signal(false);
   saving = signal(false);
   fTanggal = signal(new Date().toLocaleDateString('en-CA'));
   fOrderId = signal('');
   fQty = signal('');
   fKeterangan = signal('');
+  fWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
+
+  selectedOrder = computed(() => this.orders().find((o) => o.id === this.fOrderId()) ?? null);
 
   sisaStock = computed(() => {
     const map = new Map<string, number>();
@@ -81,6 +87,26 @@ resetFilter() {
     return map;
   });
 
+  // Stok sisa per warna: kunci (order, warna). Warna kosong = pool lama (null).
+  sisaStockWarna = computed(() => {
+    const map = new Map<string, number>();
+    for (const m of this.movements()) {
+      if (!m.order_id) continue;
+      const key = `${m.order_id}|${m.warna ?? ''}`;
+      map.set(key, (map.get(key) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+    }
+    return map;
+  });
+
+  sisaWarnaRows(orderId: string): { warna: string; sisa: number }[] {
+    const rows: { warna: string; sisa: number }[] = [];
+    for (const [key, sisa] of this.sisaStockWarna()) {
+      const [id, warna] = key.split('|');
+      if (id === orderId && warna) rows.push({ warna, sisa });
+    }
+    return rows.sort((a, b) => a.warna.localeCompare(b.warna));
+  }
+
   sisaRows = computed(() =>
     this.orders()
       .filter((o) => this.sisaStock().has(o.id))
@@ -89,7 +115,8 @@ resetFilter() {
 
   sisaAvailable = computed(() => {
     const id = this.fOrderId();
-    return id ? (this.sisaStock().get(id) ?? 0) : null;
+    if (!id) return null;
+    return this.sisaStockWarna().get(`${id}|${this.fWarna().trim() || ''}`) ?? 0;
   });
 
   async ngOnInit() {
@@ -119,17 +146,50 @@ resetFilter() {
   }
 
   toggleForm() {
-    const open = !this.showForm();
-    this.showForm.set(open);
-    if (open) requestAnimationFrame(() => this.animateFormIn());
+    if (this.detailView()) {
+      this.exitDetail();
+    } else {
+      this.enterDetail();
+    }
+  }
+
+  enterDetail(orderId?: string) {
+    if (orderId) {
+      void this.onOrderChange(orderId);
+    } else if (this.fOrderId()) {
+      void this.onOrderChange(this.fOrderId());
+    }
+    this.detailView.set(true);
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.showForm.set(false);
+    this.fOrderId.set('');
+    this.fQty.set('');
+    this.fKeterangan.set('');
+    this.fWarna.set('');
+    this.orderWarnaList.set([]);
   }
 
   pickOrder(id: string) {
-    this.fOrderId.set(id);
-    if (!this.showForm()) {
-      this.showForm.set(true);
-      requestAnimationFrame(() => this.animateFormIn());
+    this.enterDetail(id);
+  }
+
+  async onOrderChange(orderId: string) {
+    this.fOrderId.set(orderId);
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
     }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
   }
 
   animateFormIn() {
@@ -237,6 +297,7 @@ resetFilter() {
         jenis: 'sisa',
         material_id: null,
         order_id: this.fOrderId(),
+        warna: this.fWarna().trim() || null,
         gudang_asal: 'Gudang Barang Sisa',
         qty_masuk: 0,
         qty_keluar: qtyInt,
@@ -256,6 +317,7 @@ resetFilter() {
 
     this.fQty.set('');
     this.fKeterangan.set('');
+    this.fWarna.set('');
 
     animate('.sisa-form-panel', {
       opacity: [1, 0],
@@ -264,7 +326,7 @@ resetFilter() {
       ease: 'inQuad',
     });
     setTimeout(() => {
-      this.showForm.set(false);
+      this.exitDetail();
       requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }

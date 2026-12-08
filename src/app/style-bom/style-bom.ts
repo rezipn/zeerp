@@ -51,6 +51,7 @@ export class StyleBom implements OnInit {
   materials = signal<Material[]>([]);
   bomItems = signal<BomItem[]>([]);
   selectedStyleId = signal<string | null>(null);
+  detailView = signal(false);
   loading = signal(true);
   errorMsg = signal('');
 
@@ -171,11 +172,18 @@ resetMatFilter() {
     this.selectedStyleId.set(id);
     this.newMaterialId.set('');
     this.newKebutuhan.set('');
+    this.detailView.set(true);
     requestAnimationFrame(() => {
       if (document.querySelector('.bom-panel')) {
-        animate('.bom-panel', { opacity: [0.4, 1], y: [6, 0], duration: 300, ease: 'outQuad' });
+        animate('.bom-panel', { opacity: [0, 1], y: [12, 0], duration: 320, ease: 'outQuad' });
       }
     });
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.showMaterialForm.set(false);
+    this.editingMaterialId.set(null);
   }
 
   toggleStyleForm() {
@@ -347,6 +355,11 @@ resetMatFilter() {
   }
 
   startEditMaterial(m: Material) {
+    // Form bahan ada di panel BOM (halaman detail) — masuk ke sana dulu.
+    if (!this.selectedStyleId() && this.styles().length > 0) {
+      this.selectedStyleId.set(this.styles()[0].id);
+    }
+    this.detailView.set(true);
     this.editingMaterialId.set(m.id);
     this.fMatKode.set(m.kode);
     this.fMatNama.set(m.nama);

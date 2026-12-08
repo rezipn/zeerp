@@ -37,6 +37,7 @@ interface DailyRow {
   target_per_day: number | null;
   smv_snapshot: number | null;
   remarks: string | null;
+  warna: string | null;
   status: string;
   production_batch_id: string | null;
   lines: { nama: string } | null;
@@ -62,6 +63,7 @@ interface MovementSum {
   material_id: string | null;
   order_id: string | null;
   bagian: string | null;
+  warna: string | null;
   qty_masuk: number;
   qty_keluar: number;
   ref_id: string | null;
@@ -109,7 +111,7 @@ filteredDailyRows = computed(() => {
     if (st && r.status !== st) return false;
     if (!k) return true;
     const teks =
-      `${r.lines?.nama ?? ''} ${r.styles?.kode ?? ''} ${r.styles?.nama ?? ''} ${r.orders?.no_order ?? ''} ${r.remarks ?? ''}`.toLowerCase();
+      `${r.lines?.nama ?? ''} ${r.styles?.kode ?? ''} ${r.styles?.nama ?? ''} ${r.orders?.no_order ?? ''} ${r.warna ?? ''} ${r.remarks ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -134,6 +136,8 @@ resetFilter() {
   nEffTarget = signal('80');
   nTargetPerDay = signal('');
   nSmv = signal('');
+  nWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
 
   rowToClose = signal<DailyRow | null>(null);
   rowToReopen = signal<DailyRow | null>(null);
@@ -204,7 +208,7 @@ resetFilter() {
   // Menit yang dihasilkan = total output per jam x SMV (kolom TOTAL menit di Excel)
 producedMinutesOf(row: DailyRow): number {
   return Number(row.smv_snapshot ?? 0) * this.totalOf(row);
-}   
+}
   // Eff Target (kolom EFF di TARGET Excel) = Minutes / (MP x jam kerja x 60) — selalu rumus
 effTargetOf(row: DailyRow): number {
   const denom = Number(row.mp) * Number(row.jam_kerja) * 60;
@@ -253,7 +257,7 @@ effTargetOf(row: DailyRow): number {
         supabase.from('bom_items').select('*, materials(kode, nama, jenis, satuan)'),
         supabase
           .from('stock_movements')
-          .select('material_id, order_id, bagian, qty_masuk, qty_keluar, ref_id')
+          .select('material_id, order_id, bagian, warna, qty_masuk, qty_keluar, ref_id')
           .eq('jenis', 'panel'),
         supabase
           .from('stock_movements')
@@ -261,7 +265,7 @@ effTargetOf(row: DailyRow): number {
           .eq('jenis', 'bahan'),
         supabase
           .from('stock_movements')
-          .select('material_id, order_id, qty_masuk, qty_keluar, ref_id')
+          .select('material_id, order_id, warna, qty_masuk, qty_keluar, ref_id')
           .eq('jenis', 'wip'),
       ]);
 
@@ -332,7 +336,7 @@ effTargetOf(row: DailyRow): number {
   onStyleChange(styleId: string) {
     this.nStyleId.set(styleId);
     const first = this.orders().find((o) => o.style_id === styleId);
-    this.nOrderId.set(first?.id ?? '');
+    void this.onOrderChange(first?.id ?? '');
     const masterSmv = this.smvOfStyle(styleId);
     this.nSmv.set(masterSmv ? this.formatNum(masterSmv) : '');
     const auto = this.autoTarget();
@@ -342,6 +346,20 @@ effTargetOf(row: DailyRow): number {
   refreshAutoTarget() {
     const auto = this.autoTarget();
     if (auto !== null) this.nTargetPerDay.set(this.formatNum(auto));
+  }
+
+  async onOrderChange(orderId: string) {
+    this.nOrderId.set(orderId);
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
   }
 
   async addRow() {
@@ -362,6 +380,7 @@ effTargetOf(row: DailyRow): number {
       eff_target: eff,
       target_per_day: target,
       smv_snapshot: this.parseNum(this.nSmv()) ?? (this.smvOfStyle(this.nStyleId()) || null),
+      warna: this.nWarna().trim() || null,
       status: 'draft',
     });
     this.saving.set(false);
@@ -371,6 +390,7 @@ effTargetOf(row: DailyRow): number {
     }
     this.nMp.set('');
     this.nTargetPerDay.set('');
+    this.nWarna.set('');
     await this.loadData();
   }
 
@@ -399,6 +419,7 @@ effTargetOf(row: DailyRow): number {
     const payload: Record<string, unknown> = {};
     if (field === 'remarks') payload['remarks'] = value.trim() || null;
     else if (field === 'order_id') payload['order_id'] = value || null;
+    else if (field === 'warna') payload['warna'] = value.trim() || null;
     else payload[field] = this.parseNum(value);
     const { error } = await supabase.from('production_daily').update(payload).eq('id', row.id);
     if (error) {
@@ -433,22 +454,47 @@ effTargetOf(row: DailyRow): number {
       .sort((a, b) => a.bagian.localeCompare(b.bagian));
   }
 
+  // Stok panel per warna: kunci (order, warna). Warna kosong = pool lama (null).
+  panelByPartWarna = computed(() => {
+    const map = new Map<string, Map<string, number>>();
+    for (const m of this.panelMovements()) {
+      if (!m.order_id) continue;
+      const part = m.bagian?.trim() ? m.bagian.trim() : 'Panel Umum';
+      const key = `${m.order_id}|${m.warna ?? ''}`;
+      let parts = map.get(key);
+      if (!parts) {
+        parts = new Map<string, number>();
+        map.set(key, parts);
+      }
+      parts.set(part, (parts.get(part) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+    }
+    return map;
+  });
+
+  partsOfWarna(orderId: string, warna: string | null): { bagian: string; qty: number }[] {
+    const parts = this.panelByPartWarna().get(`${orderId}|${warna ?? ''}`);
+    if (!parts) return [];
+    return [...parts.entries()]
+      .map(([bagian, qty]) => ({ bagian, qty }))
+      .sort((a, b) => a.bagian.localeCompare(b.bagian));
+  }
+
   bahanStockOf(materialId: string): number {
     return this.bahanMovements()
       .filter((m) => m.material_id === materialId)
       .reduce((s, m) => s + Number(m.qty_masuk) - Number(m.qty_keluar), 0);
   }
 
-  wipStockOf(orderId: string): number {
+  wipStockOf(orderId: string, warna: string | null): number {
     return this.wipMovements()
-      .filter((m) => m.order_id === orderId)
+      .filter((m) => m.order_id === orderId && (m.warna ?? '') === (warna ?? ''))
       .reduce((s, m) => s + Number(m.qty_masuk) - Number(m.qty_keluar), 0);
   }
 
-  buildMovements(batchId: string, row: DailyRow, qtyInt: number): Record<string, unknown>[] {
+  buildMovements(batchId: string, row: DailyRow, qtyInt: number, warna: string | null): Record<string, unknown>[] {
     const orderId = row.order_id as string;
     const movements: Record<string, unknown>[] = [
-      ...this.partsOf(orderId)
+      ...this.partsOfWarna(orderId, warna)
         .map((p) => ({ bagian: p.bagian, keluar: Math.min(qtyInt, Math.max(0, p.qty)) }))
         .filter((p) => p.keluar > 0)
         .map((p) => ({
@@ -458,6 +504,7 @@ effTargetOf(row: DailyRow): number {
           order_id: orderId,
           gudang_asal: 'Cutting',
           bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
+          warna,
           qty_masuk: 0,
           qty_keluar: p.keluar,
           sumber_transaksi: 'produksi',
@@ -469,6 +516,7 @@ effTargetOf(row: DailyRow): number {
         jenis: 'wip',
         material_id: null,
         order_id: orderId,
+        warna,
         gudang_tujuan: 'Produksi',
         qty_masuk: qtyInt,
         qty_keluar: 0,
@@ -526,6 +574,7 @@ effTargetOf(row: DailyRow): number {
         tanggal: row.tanggal,
         order_id: row.order_id,
         qty_selesai: qtyInt,
+        warna: row.warna ?? null,
         catatan: `Output per jam Line ${row.lines?.nama ?? '-'}`,
       })
       .select('id')
@@ -537,7 +586,7 @@ effTargetOf(row: DailyRow): number {
       return;
     }
     const batchId = (data as { id: string }).id;
-    const movements = this.buildMovements(batchId, row, qtyInt);
+    const movements = this.buildMovements(batchId, row, qtyInt, row.warna ?? null);
     const { error: movErr } = await supabase.from('stock_movements').insert(movements);
     if (movErr) {
       this.busy.set(false);
@@ -566,7 +615,7 @@ effTargetOf(row: DailyRow): number {
     const row = this.rowToReopen();
     if (!row || !row.production_batch_id || !row.order_id) return;
     const qtyInt = Math.round(this.totalOf(row));
-    const wip = this.wipStockOf(row.order_id);
+    const wip = this.wipStockOf(row.order_id, row.warna ?? null);
     if (wip < qtyInt) {
       this.rowToReopen.set(null);
       this.errorMsg.set(
@@ -598,7 +647,7 @@ effTargetOf(row: DailyRow): number {
     }
     const { error: updErr } = await supabase
       .from('production_daily')
-      .update({ status: 'draft', production_batch_id: null })
+      .update({ status: 'tutup', production_batch_id: null })
       .eq('id', row.id);
     this.busy.set(false);
     this.rowToReopen.set(null);

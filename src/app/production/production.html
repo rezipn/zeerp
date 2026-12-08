@@ -5,7 +5,7 @@
       <p>Hasil sewing per order — panel per bagian dan aksesoris terpotong otomatis, hasil masuk WIP.</p>
     </div>
     <button type="button" class="btn-primary" (click)="toggleForm()">
-      {{ showForm() ? 'Tutup' : '+ Produksi Baru' }}
+      {{ detailView() ? 'Tutup' : '+ Produksi Baru' }}
     </button>
   </header>
 
@@ -16,169 +16,188 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <section class="panel">
-      <h2>Stok Panel per Order</h2>
-      @if (panelRows().length === 0) {
-        <p class="muted">Belum ada panel. Panel muncul setelah cutting dicatat.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Style</th>
-                <th>Set Lengkap</th>
-                <th>Rincian Bagian</th>
-                <th>Status Order</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of panelRows(); track row.id) {
-                <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
-                  <td class="kode-cell">{{ row.no_order }}</td>
-                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td><strong>{{ formatNum(row.sets) }} set</strong></td>
-                  <td>
-                    <div class="part-chips">
-                      @for (p of row.parts; track p.bagian) {
-                        <span class="part-chip">
-                          {{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong>
-                        </span>
-                      }
-                    </div>
-                  </td>
-                  <td><span class="badge">{{ row.status }}</span></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="hint">Klik order untuk mengisi form produksi. Kolom Set Lengkap hanya info jumlah set utuh yang tersedia.</p>
+    @if (detailView()) {
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <button type="button" class="btn-mini" (click)="exitDetail()">← Kembali</button>
+        @if (selectedOrder(); as o) {
+          <strong>{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</strong>
+        }
+      </div>
+      @if (showForm()) {
+        <section class="panel production-form-panel">
+          <h2>{{ editingId() ? 'Edit Produksi' : 'Produksi Baru' }}</h2>
+          <div class="form-grid form-grid-2">
+            <label>
+              Tanggal
+              <input type="date" [value]="fTanggal()" (change)="fTanggal.set($any($event.target).value)" />
+            </label>
+            <label>
+              Order
+              <select (change)="onOrderChange($any($event.target).value)">
+                <option value="" [selected]="!fOrderId()">Pilih order…</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Warna
+              <input type="text" list="produksi-warna-list" placeholder="cth: Hitam" [value]="fWarna()" (input)="fWarna.set($any($event.target).value)" />
+              <datalist id="produksi-warna-list">
+                @for (w of orderWarnaList(); track w) {
+                  <option [value]="w"></option>
+                }
+              </datalist>
+            </label>
+            <label>
+              Qty Selesai (pcs)
+              <input type="text" inputmode="decimal" placeholder="0" [value]="fQty()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fQty.set($any($event.target).value)" />
+            </label>
+            <label>
+              Catatan
+              <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
+            </label>
+            @if (previewParts(); as pp) {
+              <div class="preview-box">
+                <p class="preview-title">
+                  Panel yang akan terpotong:
+                  @if (editingId()) { — termasuk potongan produksi ini yang dikembalikan }
+                </p>
+                @for (p of pp; track p.bagian) {
+                  <p class="preview-line">
+                    {{ p.bagian }} — stok <strong>{{ formatNum(p.tersedia) }} pcs</strong>, terpotong <strong>{{ formatNum(p.terpotong) }} pcs</strong>
+                  </p>
+                }
+              </div>
+            }
+            @if (accessoryPreview().length > 0) {
+              <div class="preview-box">
+                <p class="preview-title">Aksesoris yang akan terpotong (dari BOM):</p>
+                @for (acc of accessoryPreview(); track acc.kode) {
+                  <p class="preview-line">
+                    {{ acc.kode }} {{ acc.nama }} — {{ formatNum(acc.perPcs) }} {{ acc.satuan }}/pcs × qty = {{ formatNum(acc.total) }} {{ acc.satuan }},
+                    terpotong <strong>{{ formatNum(acc.terpotong) }} {{ acc.satuan }}</strong> (stok: {{ formatNum(acc.stok) }})
+                  </p>
+                }
+              </div>
+            }
+            <button type="button" class="btn-primary" (click)="addProduction()" [disabled]="!fOrderId() || !fQty().trim() || saving()">
+              {{ editingId() ? 'Simpan Perubahan' : 'Simpan Produksi' }}
+            </button>
+            @if (editingId()) {
+              <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
+            }
+          </div>
+        </section>
       }
-    </section>
+    } @else {
+      <section class="panel">
+        <h2>Stok Panel per Order</h2>
+        @if (panelRows().length === 0) {
+          <p class="muted">Belum ada panel. Panel muncul setelah cutting dicatat.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Style</th>
+                  <th>Set Lengkap</th>
+                  <th>Rincian Bagian</th>
+                  <th>Status Order</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of panelRows(); track row.id) {
+                  <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
+                    <td class="kode-cell">{{ row.no_order }}</td>
+                    <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                    <td><strong>{{ formatNum(row.sets) }} set</strong></td>
+                    <td>
+                      <div class="part-chips">
+                        @for (p of row.parts; track p.bagian) {
+                          <span class="part-chip">
+                            {{ p.bagian }}: <strong>{{ formatNum(p.qty) }}</strong>
+                          </span>
+                        }
+                      </div>
+                    </td>
+                    <td><span class="badge">{{ row.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">Klik order untuk mengisi form produksi. Kolom Set Lengkap hanya info jumlah set utuh yang tersedia.</p>
+        }
+      </section>
 
-    @if (showForm()) {
-      <section class="panel production-form-panel">
-        <h2>{{ editingId() ? 'Edit Produksi' : 'Produksi Baru' }}</h2>
-        <div class="form-grid form-grid-2">
-          <label>
-            Tanggal
-            <input type="date" [value]="fTanggal()" (change)="fTanggal.set($any($event.target).value)" />
-          </label>
-          <label>
-            Order
-            <select (change)="fOrderId.set($any($event.target).value)">
-              <option value="" [selected]="!fOrderId()">Pilih order…</option>
-              @for (o of orders(); track o.id) {
-                <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
-              }
-            </select>
-          </label>
-          <label>
-            Qty Selesai (pcs)
-            <input type="text" inputmode="decimal" placeholder="0" [value]="fQty()" (focus)="$any($event.target).select()" (input)="onQtyInput($event); fQty.set($any($event.target).value)" />
-          </label>
-          <label>
-            Catatan
-            <input type="text" placeholder="opsional" [value]="fCatatan()" (input)="fCatatan.set($any($event.target).value)" />
-          </label>
-          @if (previewParts(); as pp) {
-            <div class="preview-box">
-              <p class="preview-title">
-                Panel yang akan terpotong:
-                @if (editingId()) { — termasuk potongan produksi ini yang dikembalikan }
-              </p>
-              @for (p of pp; track p.bagian) {
-                <p class="preview-line">
-                  {{ p.bagian }} — stok <strong>{{ formatNum(p.tersedia) }} pcs</strong>, terpotong <strong>{{ formatNum(p.terpotong) }} pcs</strong>
-                </p>
-              }
-            </div>
-          }
-          @if (accessoryPreview().length > 0) {
-            <div class="preview-box">
-              <p class="preview-title">Aksesoris yang akan terpotong (dari BOM):</p>
-              @for (acc of accessoryPreview(); track acc.kode) {
-                <p class="preview-line">
-                  {{ acc.kode }} {{ acc.nama }} — {{ formatNum(acc.perPcs) }} {{ acc.satuan }}/pcs × qty = {{ formatNum(acc.total) }} {{ acc.satuan }},
-                  terpotong <strong>{{ formatNum(acc.terpotong) }} {{ acc.satuan }}</strong> (stok: {{ formatNum(acc.stok) }})
-                </p>
-              }
-            </div>
-          }
-          <button type="button" class="btn-primary" (click)="addProduction()" [disabled]="!fOrderId() || !fQty().trim() || saving()">
-            {{ editingId() ? 'Simpan Perubahan' : 'Simpan Produksi' }}
-          </button>
-          @if (editingId()) {
-            <button type="button" class="btn-add-row" (click)="cancelEdit()">Batal Edit</button>
-          }
-        </div>
+      <section class="panel">
+        @if (batches().length === 0) {
+          <p class="muted">Belum ada produksi. Catat hasil sewing pertama lewat tombol "+ Produksi Baru".</p>
+        } @else {
+          <div class="filter-bar">
+            <label class="filter-search">
+              <span>Cari</span>
+              <input type="search" placeholder="No order, style, warna, catatan…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Order</span>
+              <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+                <option value="">Semua order</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Tanggal dari</span>
+              <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Tanggal sampai</span>
+              <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Order</th>
+                  <th>Warna</th>
+                  <th>Qty Selesai</th>
+                  <th>Catatan</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of filteredBatches(); track b.id) {
+                  <tr>
+                    <td>{{ formatDate(b.tanggal) }}</td>
+                    <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
+                    <td>{{ b.warna ?? '-' }}</td>
+                    <td>{{ formatNum(b.qty_selesai) }} pcs</td>
+                    <td>{{ b.catatan ?? '-' }}</td>
+                    <td class="act">
+                      <div class="act-btns">
+                        <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
+                        <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="muted">Tidak ada produksi yang cocok dengan pencarian/filter.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </section>
     }
-
-    <section class="panel">
-      @if (batches().length === 0) {
-        <p class="muted">Belum ada produksi. Catat hasil sewing pertama lewat tombol "+ Produksi Baru".</p>
-      } @else {
-        <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No order, style, catatan…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-        <div class="table-wrap">
-          <table class="batch-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Order</th>
-                <th>Qty Selesai</th>
-                <th>Catatan</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (b of filteredBatches(); track b.id) {
-                <tr>
-                  <td>{{ formatDate(b.tanggal) }}</td>
-                  <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
-                  <td>{{ formatNum(b.qty_selesai) }} pcs</td>
-                  <td>{{ b.catatan ?? '-' }}</td>
-<td class="act">
-  <div class="act-btns">
-    <button type="button" class="btn-mini" (click)="startEdit(b)">Edit</button>
-    <button type="button" class="btn-mini btn-danger" (click)="askDelete(b)">Hapus</button>
-  </div>
-</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="5" class="muted">Tidak ada produksi yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
-          </table>
-        </div>
-      }
-    </section>
   }
 
   @if (batchToDelete(); as b) {

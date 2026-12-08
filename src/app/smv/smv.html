@@ -13,180 +13,146 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <div class="grid">
-      <section class="panel styles-panel">
-        <h2>Daftar Style</h2>
-<div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="Kode, nama, kategori…" [value]="qStyle()" (input)="qStyle.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetStyleFilter()">Reset</button>
-</div>
-@for (style of filteredStyles(); track style.id) {
-          <button
-            type="button"
-            class="style-card"
-            [class.selected]="style.id === selectedStyleId()"
-            (click)="selectStyle(style.id)"
-          >
-            <span class="kode">{{ style.kode }}</span>
-            <span class="nama">{{ style.nama }}</span>
-            <span class="meta">
-  Total SMV {{ formatNum(totalSmvByStyle().get(style.id) ?? 0) }} menit ·
-  {{ opCountByStyle().get(style.id) ?? 0 }} operasi
-</span>
-</button>
-} @empty {
-<p class="muted">Tidak ada style yang cocok dengan pencarian.</p>
-}
-@if (styles().length === 0) {
-          <p class="muted">Belum ada style. Buat style dulu di menu Style &amp; BOM.</p>
-        }
-      </section>
-
+    @if (detailView() && selectedStyle(); as style) {
       <section class="panel smv-panel">
-        @if (selectedStyle(); as style) {
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
           <h2>Operasi — {{ style.kode }} {{ style.nama }}</h2>
-<div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="Nama operasi, mesin…" [value]="qOp()" (input)="qOp.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetOpFilter()">Reset</button>
-</div>
-@if (selectedOps().length === 0) {
-            <p class="muted">Belum ada operasi untuk style ini. Tambahkan lewat form di bawah.</p>
-          } @else {
-            <div class="table-wrap">
-              <table class="smv-table">
-                <thead>
+        </div>
+        <div class="filter-bar">
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="Nama operasi, mesin…" [value]="qOp()" (input)="qOp.set($any($event.target).value)" />
+          </label>
+          <button type="button" class="btn-mini" (click)="resetOpFilter()">Reset</button>
+        </div>
+        @if (selectedOps().length === 0) {
+          <p class="muted">Belum ada operasi untuk style ini. Tambahkan lewat form di bawah.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="smv-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama Operasi</th>
+                  <th>Mesin</th>
+                  <th>Waktu Dasar (mnt)</th>
+                  <th>Allowance %</th>
+                  <th>SMV (mnt)</th>
+                  @if (canEdit()) {
+                    <th></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (op of filteredOps(); track op.id) {
                   <tr>
-                    <th>No</th>
-                    <th>Nama Operasi</th>
-                    <th>Mesin</th>
-                    <th>Waktu Dasar (mnt)</th>
-                    <th>Allowance %</th>
-                    <th>SMV (mnt)</th>
+                    <td>{{ op.urutan }}</td>
+                    <td>{{ op.nama_operasi }}</td>
+                    <td>{{ op.mesin ?? '-' }}</td>
+                    <td>
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0"
+                        [value]="formatNum(op.waktu_dasar_menit)"
+                        [disabled]="!canEdit()"
+                        (focus)="$any($event.target).select()"
+                        (input)="onNumInput($event)"
+                        (change)="onWaktuChange(op, $event)"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="15"
+                        [value]="formatNum(op.allowance_persen)"
+                        [disabled]="!canEdit()"
+                        (focus)="$any($event.target).select()"
+                        (input)="onNumInput($event)"
+                        (change)="onAllowanceChange(op, $event)"
+                      />
+                    </td>
+                    <td class="num">{{ formatNum(smvOf(op)) }}</td>
                     @if (canEdit()) {
-                      <th></th>
+                      <td class="act">
+                        <button
+                          type="button"
+                          class="btn-danger"
+                          (click)="removeOperation(op)"
+                          title="Hapus operasi"
+                        >
+                          ✕
+                        </button>
+                      </td>
                     }
                   </tr>
-                </thead>
-                <tbody>
-                  @for (op of filteredOps(); track op.id) {
-                    <tr>
-                      <td>{{ op.urutan }}</td>
-                      <td>{{ op.nama_operasi }}</td>
-                      <td>{{ op.mesin ?? '-' }}</td>
-                      <td>
-                        <input
-                          type="text"
-                          inputmode="decimal"
-                          placeholder="0"
-                          [value]="formatNum(op.waktu_dasar_menit)"
-                          [disabled]="!canEdit()"
-                          (focus)="$any($event.target).select()"
-                          (input)="onNumInput($event)"
-                          (change)="onWaktuChange(op, $event)"
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="text"
-                          inputmode="decimal"
-                          placeholder="15"
-                          [value]="formatNum(op.allowance_persen)"
-                          [disabled]="!canEdit()"
-                          (focus)="$any($event.target).select()"
-                          (input)="onNumInput($event)"
-                          (change)="onAllowanceChange(op, $event)"
-                        />
-                      </td>
-                      <td class="num">{{ formatNum(smvOf(op)) }}</td>
-                      @if (canEdit()) {
-                        <td class="act">
-                          <button
-                            type="button"
-                            class="btn-danger"
-                            (click)="removeOperation(op)"
-                            title="Hapus operasi"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      }
-                    </tr>
-} @empty {
-<tr>
-  <td colspan="7" class="muted">Tidak ada operasi yang cocok dengan pencarian.</td>
-</tr>
-}
-</tbody>
-              </table>
-            </div>
-            <div class="total-row">
-              <span>Total SMV {{ style.kode }}</span>
-              <strong>{{ formatNum(totalSmv()) }} menit / pcs</strong>
-            </div>
-          }
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="muted">Tidak ada operasi yang cocok dengan pencarian.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="total-row">
+            <span>Total SMV {{ style.kode }}</span>
+            <strong>{{ formatNum(totalSmv()) }} menit / pcs</strong>
+          </div>
+        }
 
-          @if (canEdit()) {
-            <div class="add-row">
-              <input
-                class="in-wide"
-                type="text"
-                placeholder="Nama operasi, cth: Jahit lengan"
-                [value]="fNama()"
-                (input)="fNama.set($any($event.target).value)"
-              />
-              <input
-                class="in-mesin"
-                type="text"
-                placeholder="Mesin, cth: Obras"
-                [value]="fMesin()"
-                (input)="fMesin.set($any($event.target).value)"
-              />
-              <input
-                class="in-num"
-                type="text"
-                inputmode="decimal"
-                placeholder="Waktu dasar (mnt)"
-                [value]="fWaktu()"
-                (focus)="$any($event.target).select()"
-                (input)="onNumInput($event); fWaktu.set($any($event.target).value)"
-              />
-              <input
-                class="in-num"
-                type="text"
-                inputmode="decimal"
-                placeholder="Allowance %"
-                [value]="fAllowance()"
-                (focus)="$any($event.target).select()"
-                (input)="onNumInput($event); fAllowance.set($any($event.target).value)"
-              />
-              <button
-                type="button"
-                class="btn-primary"
-                (click)="addOperation()"
-                [disabled]="!fNama().trim() || saving()"
-              >
-                Tambah
-              </button>
-            </div>
-            <p class="hint">
-              SMV per operasi = waktu dasar × (1 + allowance/100). Ubah angka di tabel lalu
-              klik di luar kolom untuk menyimpan.
-            </p>
-          }
-        } @else {
-          <p class="muted">Pilih style di sebelah kiri untuk melihat daftar operasinya.</p>
+        @if (canEdit()) {
+          <div class="add-row">
+            <input
+              class="in-wide"
+              type="text"
+              placeholder="Nama operasi, cth: Jahit lengan"
+              [value]="fNama()"
+              (input)="fNama.set($any($event.target).value)"
+            />
+            <input
+              class="in-mesin"
+              type="text"
+              placeholder="Mesin, cth: Obras"
+              [value]="fMesin()"
+              (input)="fMesin.set($any($event.target).value)"
+            />
+            <input
+              class="in-num"
+              type="text"
+              inputmode="decimal"
+              placeholder="Waktu dasar (mnt)"
+              [value]="fWaktu()"
+              (focus)="$any($event.target).select()"
+              (input)="onNumInput($event); fWaktu.set($any($event.target).value)"
+            />
+            <input
+              class="in-num"
+              type="text"
+              inputmode="decimal"
+              placeholder="Allowance %"
+              [value]="fAllowance()"
+              (focus)="$any($event.target).select()"
+              (input)="onNumInput($event); fAllowance.set($any($event.target).value)"
+            />
+            <button
+              type="button"
+              class="btn-primary"
+              (click)="addOperation()"
+              [disabled]="!fNama().trim() || saving()"
+            >
+              Tambah
+            </button>
+          </div>
+          <p class="hint">
+            SMV per operasi = waktu dasar × (1 + allowance/100). Ubah angka di tabel lalu
+            klik di luar kolom untuk menyimpan.
+          </p>
         }
       </section>
-    </div>
 
-    <div class="grid grid-2">
-      <section class="panel">
+      <section class="panel kalkulator-panel">
         <h2>Kalkulator Kapasitas</h2>
         <div class="form-grid form-grid-2">
           <label>
@@ -235,9 +201,44 @@
           efisiensi {{ formatNum(settings().efisiensi_persen) }}%.
         </p>
       </section>
+    } @else {
+      <section class="panel styles-panel">
+        <h2>Daftar Style</h2>
+        <div class="filter-bar">
+          <label class="filter-search">
+            <span>Cari</span>
+            <input type="search" placeholder="Kode, nama, kategori…" [value]="qStyle()" (input)="qStyle.set($any($event.target).value)" />
+          </label>
+          <button type="button" class="btn-mini" (click)="resetStyleFilter()">Reset</button>
+        </div>
+        <div class="style-cards">
+          @for (style of filteredStyles(); track style.id) {
+            <button
+              type="button"
+              class="style-card"
+              [class.selected]="style.id === selectedStyleId()"
+              (click)="selectStyle(style.id)"
+            >
+              <span class="kode">{{ style.kode }}</span>
+              <span class="nama">{{ style.nama }}</span>
+              <span class="meta">
+                Total SMV {{ formatNum(totalSmvByStyle().get(style.id) ?? 0) }} menit ·
+                {{ opCountByStyle().get(style.id) ?? 0 }} operasi
+              </span>
+            </button>
+          } @empty {
+            <p class="muted">Tidak ada style yang cocok dengan pencarian.</p>
+          }
+        </div>
+        @if (styles().length === 0) {
+          <p class="muted">Belum ada style. Buat style dulu di menu Style &amp; BOM.</p>
+        } @else {
+          <p class="hint">Klik style untuk membuka daftar operasinya.</p>
+        }
+      </section>
 
       @if (canEdit()) {
-        <section class="panel">
+        <section class="panel pengaturan-panel">
           <h2>Pengaturan SMV</h2>
           <div class="form-grid form-grid-2">
             <label>
@@ -281,6 +282,6 @@
           </div>
         </section>
       }
-    </div>
+    }
   }
 </div>

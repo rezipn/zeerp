@@ -5,7 +5,7 @@
       <p>Stok finish good siap kirim per order — pengiriman mengurangi stok FG.</p>
     </div>
     <button type="button" class="btn-primary" (click)="toggleForm()">
-      {{ showForm() ? 'Tutup' : '+ Pengiriman Baru' }}
+      {{ detailView() ? 'Tutup' : '+ Pengiriman Baru' }}
     </button>
   </header>
 
@@ -16,46 +16,12 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <section class="panel">
-      <h2>Stok Finish Good per Order</h2>
-      @if (fgRows().length === 0) {
-        <p class="muted">Belum ada finish good. FG muncul setelah QC lulus dicatat.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Style</th>
-                <th>Buyer</th>
-                <th>FG Tersedia</th>
-                <th>Terkirim</th>
-                <th>Qty Order</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of fgRows(); track row.id) {
-                <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
-                  <td class="kode-cell">{{ row.no_order }}</td>
-                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td>{{ row.buyers?.nama ?? '-' }}</td>
-                  <td><strong>{{ formatNum(row.fg) }} pcs</strong></td>
-                  <td>{{ formatNum(row.terkirim) }} pcs</td>
-                  <td>{{ formatNum(row.qty_order) }} pcs</td>
-                  <td><span class="badge">{{ row.status }}</span></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="hint">Klik order untuk mengisi form pengiriman.</p>
-      }
-    </section>
-
-    @if (showForm()) {
+    @if (detailView()) {
       <section class="panel shipment-form-panel">
-        <h2>{{ editingId() ? 'Edit Pengiriman' : 'Pengiriman Baru' }}</h2>
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+          <h2>{{ editingId() ? 'Edit Pengiriman' : selectedOrder() ? 'Pengiriman — ' + selectedOrder()!.no_order : 'Pengiriman Baru' }}</h2>
+        </div>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -67,12 +33,21 @@
           </label>
           <label>
             Order
-            <select (change)="fOrderId.set($any($event.target).value)">
+            <select (change)="onOrderChange($any($event.target).value)">
               <option value="" [selected]="!fOrderId()">Pilih order…</option>
               @for (o of orders(); track o.id) {
                 <option [value]="o.id" [selected]="o.id === fOrderId()">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
+          </label>
+          <label>
+            Warna
+            <input type="text" list="fg-warna-list" placeholder="cth: Hitam" [value]="fWarna()" (input)="fWarna.set($any($event.target).value)" />
+            <datalist id="fg-warna-list">
+              @for (w of orderWarnaList(); track w) {
+                <option [value]="w"></option>
+              }
+            </datalist>
           </label>
           <label>
             Qty Kirim (pcs)
@@ -145,76 +120,120 @@
           }
         </div>
       </section>
-    }
-
-    <section class="panel">
-      @if (shipments().length === 0) {
-        <p class="muted">Belum ada pengiriman. Catat pengiriman pertama lewat tombol "+ Pengiriman Baru".</p>
-      } @else {
-        <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No SJ, no order, tujuan, ref dokumen…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-        <div class="table-wrap">
-          <table class="batch-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>No SJ</th>
-                <th>Order</th>
-                <th>Qty Kirim</th>
-                <th>Tujuan</th>
-                <th>Ref Dokumen</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (s of filteredShipments(); track s.id) {
+    } @else {
+      <section class="panel">
+        <h2>Stok Finish Good per Order</h2>
+        @if (fgRows().length === 0) {
+          <p class="muted">Belum ada finish good. FG muncul setelah QC lulus dicatat.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDate(s.tanggal) }}</td>
-                  <td>{{ sjNumber(s) }}</td>
-                  <td>{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }}</td>
-                  <td>{{ formatNum(s.qty_kirim) }} pcs</td>
-                  <td>{{ s.tujuan ?? '-' }}</td>
-                  <td>{{ s.ref_dokumen ?? '-' }}</td>
-                  <td class="act">
-                    <div class="act-btns">
-                      <button type="button" class="btn-mini" (click)="startEdit(s)">Edit</button>
-                      <button type="button" class="btn-mini btn-danger" (click)="askDelete(s)">Hapus</button>
-                      <button type="button" class="btn-mini btn-print" (click)="printSj(s)">Cetak SJ</button>
-</div>
-</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="7" class="muted">Tidak ada pengiriman yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
-          </table>
-        </div>
-      }
-    </section>
+                  <th>Order</th>
+                  <th>Style</th>
+                  <th>Buyer</th>
+                  <th>FG Tersedia</th>
+                  <th>Terkirim</th>
+                  <th>Qty Order</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of fgRows(); track row.id) {
+                  <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
+                    <td class="kode-cell">{{ row.no_order }}</td>
+                    <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                    <td>{{ row.buyers?.nama ?? '-' }}</td>
+                    <td>
+                      <strong>{{ formatNum(row.fg) }} pcs</strong>
+                      @for (w of fgWarnaRows(row.id); track w.warna) {
+                        <div class="fg-warna-line">{{ w.warna }}: {{ formatNum(w.fg) }} pcs</div>
+                      }
+                    </td>
+                    <td>{{ formatNum(row.terkirim) }} pcs</td>
+                    <td>{{ formatNum(row.qty_order) }} pcs</td>
+                    <td><span class="badge">{{ row.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">Klik order untuk mengisi form pengiriman.</p>
+        }
+      </section>
+
+      <section class="panel">
+        @if (shipments().length === 0) {
+          <p class="muted">Belum ada pengiriman. Catat pengiriman pertama lewat tombol "+ Pengiriman Baru".</p>
+        } @else {
+          <div class="filter-bar">
+            <label class="filter-search">
+              <span>Cari</span>
+              <input type="search" placeholder="No SJ, no order, warna, tujuan, ref dokumen…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Order</span>
+              <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+                <option value="">Semua order</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Tanggal dari</span>
+              <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Tanggal sampai</span>
+              <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>No SJ</th>
+                  <th>Order</th>
+                  <th>Warna</th>
+                  <th>Qty Kirim</th>
+                  <th>Tujuan</th>
+                  <th>Ref Dokumen</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of filteredShipments(); track s.id) {
+                  <tr>
+                    <td>{{ formatDate(s.tanggal) }}</td>
+                    <td>{{ sjNumber(s) }}</td>
+                    <td>{{ s.orders?.no_order }} — {{ s.orders?.styles?.kode }}</td>
+                    <td>{{ s.warna ?? '-' }}</td>
+                    <td>{{ formatNum(s.qty_kirim) }} pcs</td>
+                    <td>{{ s.tujuan ?? '-' }}</td>
+                    <td>{{ s.ref_dokumen ?? '-' }}</td>
+                    <td class="act">
+                      <div class="act-btns">
+                        <button type="button" class="btn-mini" (click)="startEdit(s)">Edit</button>
+                        <button type="button" class="btn-mini btn-danger" (click)="askDelete(s)">Hapus</button>
+                        <button type="button" class="btn-mini btn-print" (click)="printSj(s)">Cetak SJ</button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="8" class="muted">Tidak ada pengiriman yang cocok dengan pencarian/filter.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
   @if (shipmentToDelete(); as s) {
     <div class="confirm-backdrop">
@@ -302,6 +321,9 @@
       </tbody>
     </table>
 
+    @if (s.warna) {
+      <p class="sj-note">Warna: {{ s.warna }}</p>
+    }
     @if (s.catatan) {
       <p class="sj-note">Catatan: {{ s.catatan }}</p>
     }

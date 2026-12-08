@@ -28,6 +28,7 @@ interface ShipmentRef {
   no_sj: string | null;
   ref_dokumen: string | null;
   rincian: SizeRow[] | null;
+  warna: string | null;
   orders: OrderRef | null;
 }
 
@@ -103,7 +104,7 @@ filteredInvoices = computed(() => {
     if (sampai && tgl > sampai) return false;
     if (!k) return true;
     const teks =
-      `${inv.no_invoice} ${inv.orders?.no_order ?? ''} ${this.sjNumber(inv.shipments)}`.toLowerCase();
+      `${inv.no_invoice} ${inv.orders?.no_order ?? ''} ${this.sjNumber(inv.shipments)} ${inv.shipments?.warna ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -116,6 +117,7 @@ resetFilter() {
 }
 
   showForm = signal(false);
+  detailView = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);
   invoiceToDelete = signal<InvoiceRow | null>(null);
@@ -218,13 +220,13 @@ resetFilter() {
       supabase
         .from('invoices')
         .select(
-          '*, shipments(tanggal, qty_kirim, no_sj, ref_dokumen, rincian), orders(no_order, qty_order, harga_pcs, mata_uang, status, styles(kode, nama), buyers(nama))',
+          '*, shipments(tanggal, qty_kirim, no_sj, ref_dokumen, rincian, warna), orders(no_order, qty_order, harga_pcs, mata_uang, status, styles(kode, nama), buyers(nama))',
         )
         .order('created_at', { ascending: false }),
       supabase
         .from('shipments')
         .select(
-          'id, tanggal, order_id, qty_kirim, no_sj, ref_dokumen, rincian, orders(no_order, qty_order, harga_pcs, mata_uang, status, styles(kode, nama), buyers(nama))',
+          'id, tanggal, order_id, qty_kirim, no_sj, ref_dokumen, rincian, warna, orders(no_order, qty_order, harga_pcs, mata_uang, status, styles(kode, nama), buyers(nama))',
         )
         .order('created_at', { ascending: false }),
       supabase
@@ -260,12 +262,25 @@ resetFilter() {
   }
 
   toggleForm() {
-    const open = !this.showForm();
-    this.showForm.set(open);
-    if (open) {
-      if (!this.fNoInvoice()) this.fNoInvoice.set(this.nextInvoiceNumber());
-      requestAnimationFrame(() => this.animateFormIn());
+    if (this.detailView()) {
+      this.exitDetail();
+    } else {
+      this.enterDetail();
     }
+  }
+
+  enterDetail() {
+    if (!this.fNoInvoice()) this.fNoInvoice.set(this.nextInvoiceNumber());
+    this.detailView.set(true);
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.showForm.set(false);
+    this.editingId.set(null);
+    this.resetForm();
   }
 
   startEdit(inv: InvoiceRow) {
@@ -282,17 +297,13 @@ resetFilter() {
     this.fPph23Persen.set(Number(inv.pph23_persen) > 0 ? this.formatNum(Number(inv.pph23_persen)) : '2');
     this.fPph42.set(Number(inv.pph42_persen) > 0);
     this.fPph42Persen.set(Number(inv.pph42_persen) > 0 ? this.formatNum(Number(inv.pph42_persen)) : '10');
+    this.detailView.set(true);
     this.showForm.set(true);
-    requestAnimationFrame(() => {
-      this.animateFormIn();
-      document.querySelector('.invoice-form-panel')?.scrollIntoView({ behavior: 'smooth' });
-    });
+    requestAnimationFrame(() => this.animateFormIn());
   }
 
   cancelEdit() {
-    this.editingId.set(null);
-    this.resetForm();
-    this.showForm.set(false);
+    this.exitDetail();
   }
 
   resetForm() {
@@ -477,7 +488,7 @@ resetFilter() {
       ease: 'inQuad',
     });
     setTimeout(() => {
-      this.showForm.set(false);
+      this.exitDetail();
       if (!editingId) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }

@@ -5,7 +5,7 @@
       <p>Pemeriksaan hasil produksi — lulus masuk Gudang FG, reject masuk Barang Sisa, repair tetap di WIP.</p>
     </div>
     <button type="button" class="btn-primary" (click)="toggleForm()">
-      {{ showForm() ? 'Tutup' : '+ QC Baru' }}
+      {{ detailView() ? 'Tutup' : '+ QC Baru' }}
     </button>
   </header>
 
@@ -16,40 +16,12 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <section class="panel">
-      <h2>WIP Menunggu QC per Order</h2>
-      @if (wipRows().length === 0) {
-        <p class="muted">Belum ada WIP. WIP muncul setelah produksi dicatat.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Style</th>
-                <th>WIP Tersedia</th>
-                <th>Status Order</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of wipRows(); track row.id) {
-                <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
-                  <td class="kode-cell">{{ row.no_order }}</td>
-                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td><strong>{{ formatNum(row.wip) }} pcs</strong></td>
-                  <td><span class="badge">{{ row.status }}</span></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="hint">Klik order untuk mengisi form QC.</p>
-      }
-    </section>
-
-    @if (showForm()) {
+    @if (detailView()) {
       <section class="panel qc-form-panel">
-        <h2>QC Baru</h2>
+        <div class="detail-head">
+  <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+  <h2>{{ selectedOrder() ? 'QC — ' + selectedOrder()!.no_order : 'QC Baru' }}</h2>
+</div>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -57,12 +29,21 @@
           </label>
           <label>
             Order
-            <select [value]="fOrderId()" (change)="fOrderId.set($any($event.target).value)">
+            <select [value]="fOrderId()" (change)="onOrderChange($any($event.target).value)">
               <option value="">Pilih order…</option>
               @for (o of orders(); track o.id) {
                 <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}</option>
               }
             </select>
+          </label>
+          <label>
+            Warna
+            <input type="text" list="qc-warna-list" placeholder="cth: Hitam" [value]="fWarna()" (input)="fWarna.set($any($event.target).value)" />
+            <datalist id="qc-warna-list">
+              @for (w of orderWarnaList(); track w) {
+                <option [value]="w"></option>
+              }
+            </datalist>
           </label>
           <label>
             Qty Lulus (pcs)
@@ -92,67 +73,100 @@
           </button>
         </div>
       </section>
-    }
-
-    <section class="panel">
-      @if (batches().length === 0) {
-        <p class="muted">Belum ada QC. Catat pemeriksaan pertama lewat tombol "+ QC Baru".</p>
-      } @else {
-        <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No order, style, alasan, catatan…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-        <div class="table-wrap">
-          <table class="batch-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Order</th>
-                <th>Lulus</th>
-                <th>Reject</th>
-                <th>Repair</th>
-                <th>Alasan Reject</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (b of filteredBatches(); track b.id) {
+    } @else {
+      <section class="panel">
+        <h2>WIP Menunggu QC per Order</h2>
+        @if (wipRows().length === 0) {
+          <p class="muted">Belum ada WIP. WIP muncul setelah produksi dicatat.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDate(b.tanggal) }}</td>
-                  <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
-                  <td>{{ formatNum(b.qty_lulus) }} pcs</td>
-                  <td>{{ formatNum(b.qty_reject) }} pcs</td>
-                  <td>{{ formatNum(b.qty_repair) }} pcs</td>
-                  <td>{{ b.alasan_reject ?? '-' }}</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="6" class="muted">Tidak ada QC yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
-          </table>
-        </div>
-      }
-    </section>
+                  <th>Order</th>
+                  <th>Style</th>
+                  <th>WIP Tersedia</th>
+                  <th>Status Order</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of wipRows(); track row.id) {
+                  <tr class="stock-row" [class.selected]="row.id === fOrderId()" (click)="pickOrder(row.id)">
+                    <td class="kode-cell">{{ row.no_order }}</td>
+                    <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                    <td><strong>{{ formatNum(row.wip) }} pcs</strong></td>
+                    <td><span class="badge">{{ row.status }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">Klik order untuk mengisi form QC.</p>
+        }
+      </section>
+
+      <section class="panel">
+        @if (batches().length === 0) {
+          <p class="muted">Belum ada QC. Catat pemeriksaan pertama lewat tombol "+ QC Baru".</p>
+        } @else {
+          <div class="filter-bar">
+            <label class="filter-search">
+              <span>Cari</span>
+              <input type="search" placeholder="No order, style, warna, alasan, catatan…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Order</span>
+              <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+                <option value="">Semua order</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Tanggal dari</span>
+              <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Tanggal sampai</span>
+              <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Order</th>
+                  <th>Warna</th>
+                  <th>Lulus</th>
+                  <th>Reject</th>
+                  <th>Repair</th>
+                  <th>Alasan Reject</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of filteredBatches(); track b.id) {
+                  <tr>
+                    <td>{{ formatDate(b.tanggal) }}</td>
+                    <td>{{ b.orders?.no_order }} — {{ b.orders?.styles?.kode }}</td>
+                    <td>{{ b.warna ?? '-' }}</td>
+                    <td>{{ formatNum(b.qty_lulus) }} pcs</td>
+                    <td>{{ formatNum(b.qty_reject) }} pcs</td>
+                    <td>{{ formatNum(b.qty_repair) }} pcs</td>
+                    <td>{{ b.alasan_reject ?? '-' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="muted">Tidak ada QC yang cocok dengan pencarian/filter.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
 </div>

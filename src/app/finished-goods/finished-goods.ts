@@ -32,12 +32,14 @@ interface ShipmentRow {
   rincian: SizeRow[] | null;
   ref_dokumen: string | null;
   catatan: string | null;
+  warna: string | null;
   created_at: string;
   orders: OrderRef | null;
 }
 
 interface MovementSum {
   order_id: string | null;
+  warna: string | null;
   qty_masuk: number;
   qty_keluar: number;
 }
@@ -87,7 +89,7 @@ filteredShipments = computed(() => {
     if (sampai && tgl > sampai) return false;
     if (!k) return true;
     const teks =
-      `${this.sjNumber(s)} ${s.no_sj ?? ''} ${s.orders?.no_order ?? ''} ${s.orders?.styles?.kode ?? ''} ${s.tujuan ?? ''} ${s.ref_dokumen ?? ''} ${s.catatan ?? ''}`.toLowerCase();
+      `${this.sjNumber(s)} ${s.no_sj ?? ''} ${s.orders?.no_order ?? ''} ${s.orders?.styles?.kode ?? ''} ${s.warna ?? ''} ${s.tujuan ?? ''} ${s.ref_dokumen ?? ''} ${s.catatan ?? ''}`.toLowerCase();
     return teks.includes(k);
   });
 });
@@ -100,6 +102,7 @@ resetFilter() {
 }
 
   showForm = signal(false);
+  detailView = signal(false);
   saving = signal(false);
   editingId = signal<string | null>(null);
   shipmentToDelete = signal<ShipmentRow | null>(null);
@@ -117,6 +120,8 @@ resetFilter() {
   fSopir = signal('');
   fRefDokumen = signal('');
   fCatatan = signal('');
+  fWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
   sizes = signal<SizeDraft[]>([{ size: '', qty: '' }]);
 
   fgStock = computed(() => {
@@ -127,6 +132,26 @@ resetFilter() {
     }
     return map;
   });
+
+  // Stok FG per warna: kunci (order, warna). Warna kosong = pool lama (null).
+  fgStockWarna = computed(() => {
+    const map = new Map<string, number>();
+    for (const m of this.fgMovements()) {
+      if (!m.order_id) continue;
+      const key = `${m.order_id}|${m.warna ?? ''}`;
+      map.set(key, (map.get(key) ?? 0) + Number(m.qty_masuk) - Number(m.qty_keluar));
+    }
+    return map;
+  });
+
+  fgWarnaRows(orderId: string): { warna: string; fg: number }[] {
+    const rows: { warna: string; fg: number }[] = [];
+    for (const [key, fg] of this.fgStockWarna()) {
+      const [id, warna] = key.split('|');
+      if (id === orderId && warna) rows.push({ warna, fg });
+    }
+    return rows.sort((a, b) => a.warna.localeCompare(b.warna));
+  }
 
   shippedTotal = computed(() => {
     const map = new Map<string, number>();
@@ -154,7 +179,8 @@ resetFilter() {
 
   fgAvailable = computed(() => {
     const id = this.fOrderId();
-    return id ? (this.fgStock().get(id) ?? 0) : null;
+    if (!id) return null;
+    return this.fgStockWarna().get(`${id}|${this.fWarna().trim() || ''}`) ?? 0;
   });
 
   totalSize = computed(() =>
@@ -181,7 +207,7 @@ resetFilter() {
         .from('orders')
         .select('id, no_order, style_id, qty_order, status, styles(kode, nama), buyers(nama)')
         .order('created_at', { ascending: false }),
-      supabase.from('stock_movements').select('order_id, qty_masuk, qty_keluar').eq('jenis', 'fg'),
+      supabase.from('stock_movements').select('order_id, warna, qty_masuk, qty_keluar').eq('jenis', 'fg'),
       supabase.from('po_settings').select('*').eq('id', 1).single(),
     ]);
 
@@ -229,25 +255,55 @@ resetFilter() {
   }
 
   toggleForm() {
-    const open = !this.showForm();
-    this.showForm.set(open);
-    if (open) {
-      if (!this.fNoSj()) this.fNoSj.set(this.nextSjNumber());
-      requestAnimationFrame(() => this.animateFormIn());
+    if (this.detailView()) {
+      this.exitDetail();
+    } else {
+      this.enterDetail();
     }
   }
 
+  enterDetail(orderId?: string) {
+    if (orderId) {
+      void this.onOrderChange(orderId);
+    } else if (this.fOrderId()) {
+      void this.onOrderChange(this.fOrderId());
+    }
+    if (!this.fNoSj()) this.fNoSj.set(this.nextSjNumber());
+    this.detailView.set(true);
+    this.showForm.set(true);
+    requestAnimationFrame(() => this.animateFormIn());
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.showForm.set(false);
+    this.editingId.set(null);
+    this.resetForm();
+    this.fOrderId.set('');
+    this.fTujuan.set('');
+    this.orderWarnaList.set([]);
+  }
+
   pickOrder(id: string) {
-    this.fOrderId.set(id);
-    const order = this.orders().find((o) => o.id === id);
+    this.enterDetail(id);
+  }
+
+  async onOrderChange(orderId: string) {
+    this.fOrderId.set(orderId);
+    const order = this.orders().find((o) => o.id === orderId);
     if (order?.buyers?.nama && !this.fTujuan()) {
       this.fTujuan.set(order.buyers.nama);
     }
-    if (!this.showForm()) {
-      this.showForm.set(true);
-      if (!this.fNoSj()) this.fNoSj.set(this.nextSjNumber());
-      requestAnimationFrame(() => this.animateFormIn());
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
     }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
   }
 
   startEdit(s: ShipmentRow) {
@@ -263,22 +319,20 @@ resetFilter() {
     this.fSopir.set(s.sopir ?? '');
     this.fRefDokumen.set(s.ref_dokumen ?? '');
     this.fCatatan.set(s.catatan ?? '');
+    this.fWarna.set(s.warna ?? '');
+    void this.onOrderChange(s.order_id);
     this.sizes.set(
       s.rincian && s.rincian.length > 0
         ? s.rincian.map((r) => ({ size: r.size, qty: this.formatNum(Number(r.qty)) }))
         : [{ size: '', qty: '' }],
     );
+    this.detailView.set(true);
     this.showForm.set(true);
-    requestAnimationFrame(() => {
-      this.animateFormIn();
-      document.querySelector('.shipment-form-panel')?.scrollIntoView({ behavior: 'smooth' });
-    });
+    requestAnimationFrame(() => this.animateFormIn());
   }
 
   cancelEdit() {
-    this.editingId.set(null);
-    this.resetForm();
-    this.showForm.set(false);
+    this.exitDetail();
   }
 
   resetForm() {
@@ -291,6 +345,7 @@ resetFilter() {
     this.fSopir.set('');
     this.fRefDokumen.set('');
     this.fCatatan.set('');
+    this.fWarna.set('');
     this.sizes.set([{ size: '', qty: '' }]);
   }
 
@@ -451,6 +506,7 @@ resetFilter() {
       jenis: 'fg',
       material_id: null,
       order_id: orderId,
+      warna: this.fWarna().trim() || null,
       gudang_asal: 'Gudang FG',
       qty_masuk: 0,
       qty_keluar: qtyInt,
@@ -467,10 +523,15 @@ resetFilter() {
     const qtyInt = Math.round(qty);
     const editing = this.editingShipment();
 
-    // Pengaman stok FG: saat edit, qty lama dikembalikan dulu ke stok
+    // Pengaman stok FG per warna: saat edit, qty lama dikembalikan dulu ke stok
+    // (hanya jika order dan warna sama)
     const available =
       (this.fgAvailable() ?? 0) +
-      (editing && editing.order_id === order.id ? Number(editing.qty_kirim) : 0);
+      (editing &&
+      editing.order_id === order.id &&
+      (editing.warna ?? '') === this.fWarna().trim()
+        ? Number(editing.qty_kirim)
+        : 0);
     if (qtyInt > available) {
       this.errorMsg.set(
         `Qty kirim (${this.formatNum(qtyInt)}) melebihi stok FG order ini (${this.formatNum(available)} pcs).`,
@@ -515,6 +576,7 @@ resetFilter() {
       rincian,
       ref_dokumen: this.fRefDokumen().trim() || null,
       catatan: this.fCatatan().trim() || null,
+      warna: this.fWarna().trim() || null,
     };
 
     const oldOrderId = editing?.order_id ?? null;
@@ -580,7 +642,7 @@ resetFilter() {
       ease: 'inQuad',
     });
     setTimeout(() => {
-      this.showForm.set(false);
+      this.exitDetail();
       if (!editing) requestAnimationFrame(() => this.animateNewRow());
     }, 220);
   }

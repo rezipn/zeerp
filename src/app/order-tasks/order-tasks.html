@@ -4,7 +4,7 @@
       <h1>Tugas</h1>
       <p>Tugas PPIC per order untuk tiap departemen — tandai selesai dan balas di sini.</p>
     </div>
-    @if (profile.canAccess(['admin', 'ppic'])) {
+    @if (profile.canAccess(['admin', 'ppic']) && !detailView()) {
       <button type="button" class="btn-primary" (click)="toggleForm()">
         {{ showForm() ? 'Tutup' : '+ Tugas Baru' }}
       </button>
@@ -17,67 +17,121 @@
 
   @if (loading()) {
     <app-loader />
-  } @else {
-    @if (showForm() && profile.canAccess(['admin', 'ppic'])) {
-      <section class="panel task-form-panel">
-        <h2>Tugas Baru</h2>
-        <div class="form-grid form-grid-2">
-          <label>
-            Order
-            <div class="combo">
-              <input
-                type="text"
-                placeholder="Cari order… (no order / style)"
-                [value]="fOrderQuery()"
-                (input)="onFormOrderInput($any($event.target).value)"
-                (focus)="fOrderOpen.set(true)"
-                (blur)="closeFormOrderSoon()"
-              />
-              @if (fOrderId()) {
-                <button type="button" class="combo-clear" (click)="clearFormOrder()" title="Hapus pilihan">✕</button>
-              }
-              @if (fOrderOpen()) {
-                <ul class="combo-list">
-                  @if (formOrderOptions().length === 0) {
-                    <li class="combo-empty">Tidak ada order yang cocok.</li>
-                  } @else {
-                    @for (o of formOrderOptions(); track o.id) {
-                      <li>
-                        <button type="button" (click)="selectFormOrder(o.id)">
-                          {{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}
-                        </button>
-                      </li>
-                    }
-                  }
-                </ul>
-              }
-            </div>
-          </label>
-          <label>
-            Departemen Tujuan
-            <select (change)="fDepartemen.set($any($event.target).value)">
-              <option value="" [selected]="!fDepartemen()">Pilih departemen…</option>
-              @for (d of departemenOptions; track d.value) {
-                <option [value]="d.value" [selected]="d.value === fDepartemen()">{{ d.label }}</option>
-              }
-            </select>
-          </label>
-          <label>
-            Judul
-            <input type="text" placeholder="cth: Siapkan kain untuk cutting" [value]="fJudul()" (input)="fJudul.set($any($event.target).value)" />
-          </label>
-          <label>
-            Isi / Catatan
-            <textarea rows="3" placeholder="Detail tugas, jumlah, deadline, dll (opsional)" [value]="fIsi()" (input)="fIsi.set($any($event.target).value)"></textarea>
-          </label>
-          <button type="button" class="btn-primary" (click)="addTask()" [disabled]="!fOrderId() || !fDepartemen() || !fJudul().trim() || saving()">
-            {{ saving() ? 'Menyimpan…' : 'Simpan Tugas' }}
-          </button>
-          <button type="button" class="btn-add-row" (click)="cancelForm()">Batal</button>
-        </div>
-      </section>
-    }
+  } @else if (detailView() && selectedTask(); as t) {
+    <section class="panel task-detail-panel">
+      <div class="detail-head">
+        <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+        <h2>{{ t.judul }}</h2>
+      </div>
+      <div class="task-detail">
+        <p class="detail-order">{{ orderLabel(t) }}</p>
+        <p class="detail-meta">
+          {{ labelDepartemen(t.departemen) }} ·
+          <span class="badge badge-{{ t.status }}">{{ labelStatus(t.status) }}</span> ·
+          {{ creatorName(t.dibuat_oleh) }} · {{ formatDateTime(t.created_at) }}
+        </p>
+        @if (t.isi) {
+          <p class="detail-isi">{{ t.isi }}</p>
+        }
 
+        @if (statusAction(t); as action) {
+          <button type="button" class="btn-primary" (click)="changeStatus(t)" [disabled]="changingStatusId() === t.id">
+            {{ changingStatusId() === t.id ? 'Menyimpan…' : action.label }}
+          </button>
+        } @else if (t.status === 'selesai') {
+          <p class="muted">Tugas sudah selesai.</p>
+        }
+        @if (profile.canAccess(['admin'])) {
+          <button type="button" class="btn-mini btn-danger" (click)="askDelete(t)">Hapus Tugas</button>
+        }
+
+        <h3>Balasan</h3>
+        @if (loadingReplies()) {
+          <p class="muted">Memuat balasan…</p>
+        } @else if (!(replies()[t.id]?.length)) {
+          <p class="muted">Belum ada balasan.</p>
+        } @else {
+          <ul class="reply-list">
+            @for (r of replies()[t.id]; track r.id) {
+              <li>
+                <div class="reply-meta">{{ creatorName(r.dibuat_oleh) }} · {{ formatDateTime(r.created_at) }}</div>
+                <div class="reply-body">{{ r.isi }}</div>
+              </li>
+            }
+          </ul>
+        }
+
+        <label class="reply-form">
+          Balas
+          <textarea rows="3" placeholder="Tulis balasan / kabar progres…" [value]="fBalasan()" (input)="fBalasan.set($any($event.target).value)"></textarea>
+        </label>
+        <button type="button" class="btn-primary" (click)="sendReply(t)" [disabled]="!fBalasan().trim() || sendingReply()">
+          {{ sendingReply() ? 'Mengirim…' : 'Kirim Balasan' }}
+        </button>
+      </div>
+    </section>
+  } @else if (showForm() && profile.canAccess(['admin', 'ppic'])) {
+    <section class="panel task-form-panel">
+      <div class="detail-head">
+        <button type="button" class="btn-back" (click)="cancelForm()">← Kembali</button>
+        <h2>Tugas Baru</h2>
+      </div>
+      <div class="form-grid form-grid-2">
+        <label>
+          Order
+          <div class="combo">
+            <input
+              type="text"
+              placeholder="Cari order… (no order / style)"
+              [value]="fOrderQuery()"
+              (input)="onFormOrderInput($any($event.target).value)"
+              (focus)="fOrderOpen.set(true)"
+              (blur)="closeFormOrderSoon()"
+            />
+            @if (fOrderId()) {
+              <button type="button" class="combo-clear" (click)="clearFormOrder()" title="Hapus pilihan">✕</button>
+            }
+            @if (fOrderOpen()) {
+              <ul class="combo-list">
+                @if (formOrderOptions().length === 0) {
+                  <li class="combo-empty">Tidak ada order yang cocok.</li>
+                } @else {
+                  @for (o of formOrderOptions(); track o.id) {
+                    <li>
+                      <button type="button" (click)="selectFormOrder(o.id)">
+                        {{ o.no_order }} — {{ o.styles?.kode }} {{ o.styles?.nama }}
+                      </button>
+                    </li>
+                  }
+                }
+              </ul>
+            }
+          </div>
+        </label>
+        <label>
+          Departemen Tujuan
+          <select (change)="fDepartemen.set($any($event.target).value)">
+            <option value="" [selected]="!fDepartemen()">Pilih departemen…</option>
+            @for (d of departemenOptions; track d.value) {
+              <option [value]="d.value" [selected]="d.value === fDepartemen()">{{ d.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Judul
+          <input type="text" placeholder="cth: Siapkan kain untuk cutting" [value]="fJudul()" (input)="fJudul.set($any($event.target).value)" />
+        </label>
+        <label>
+          Isi / Catatan
+          <textarea rows="3" placeholder="Detail tugas, jumlah, deadline, dll (opsional)" [value]="fIsi()" (input)="fIsi.set($any($event.target).value)"></textarea>
+        </label>
+        <button type="button" class="btn-primary" (click)="addTask()" [disabled]="!fOrderId() || !fDepartemen() || !fJudul().trim() || saving()">
+          {{ saving() ? 'Menyimpan…' : 'Simpan Tugas' }}
+        </button>
+        <button type="button" class="btn-add-row" (click)="cancelForm()">Batal</button>
+      </div>
+    </section>
+  } @else {
     <section class="panel">
       <div class="filter-row">
         <label>
@@ -161,56 +215,13 @@
                   <td>{{ creatorName(t.dibuat_oleh) }}<br /><span class="muted">{{ formatDateTime(t.created_at) }}</span></td>
                   <td class="act">
                     <div class="act-btns">
-                      <button type="button" class="btn-mini" (click)="toggleExpand(t)">
-                        {{ expandedId() === t.id ? 'Tutup' : 'Lihat' }}
-                      </button>
+                      <button type="button" class="btn-mini" (click)="openDetail(t)">Lihat</button>
                       @if (profile.canAccess(['admin'])) {
                         <button type="button" class="btn-mini btn-danger" (click)="askDelete(t)">Hapus</button>
                       }
                     </div>
                   </td>
                 </tr>
-                @if (expandedId() === t.id) {
-                  <tr class="detail-row">
-                    <td colspan="7">
-                      <div class="task-detail">
-                        <p class="detail-order">{{ orderLabel(t) }}</p>
-
-                        @if (statusAction(t); as action) {
-                          <button type="button" class="btn-primary" (click)="changeStatus(t)" [disabled]="changingStatusId() === t.id">
-                            {{ changingStatusId() === t.id ? 'Menyimpan…' : action.label }}
-                          </button>
-                        } @else if (t.status === 'selesai') {
-                          <p class="muted">Tugas sudah selesai.</p>
-                        }
-
-                        <h3>Balasan</h3>
-                        @if (loadingReplies()) {
-                          <p class="muted">Memuat balasan…</p>
-                        } @else if (!(replies()[t.id]?.length)) {
-                          <p class="muted">Belum ada balasan.</p>
-                        } @else {
-                          <ul class="reply-list">
-                            @for (r of replies()[t.id]; track r.id) {
-                              <li>
-                                <div class="reply-meta">{{ creatorName(r.dibuat_oleh) }} · {{ formatDateTime(r.created_at) }}</div>
-                                <div class="reply-body">{{ r.isi }}</div>
-                              </li>
-                            }
-                          </ul>
-                        }
-
-                        <label class="reply-form">
-                          Balas
-                          <textarea rows="3" placeholder="Tulis balasan / kabar progres…" [value]="fBalasan()" (input)="fBalasan.set($any($event.target).value)"></textarea>
-                        </label>
-                        <button type="button" class="btn-primary" (click)="sendReply(t)" [disabled]="!fBalasan().trim() || sendingReply()">
-                          {{ sendingReply() ? 'Mengirim…' : 'Kirim Balasan' }}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                }
               }
             </tbody>
           </table>

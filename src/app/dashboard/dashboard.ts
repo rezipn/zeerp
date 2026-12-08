@@ -1,10 +1,13 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { supabase } from '../supabase';
 import { Loader } from '../loader/loader';
 import { ProfileService } from '../profile.service';
-import { animate, stagger } from 'animejs';
 import * as echarts from 'echarts';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ThemeService } from '../theme.service';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface OrderRef {
   id: string;
@@ -63,7 +66,7 @@ interface Movement {
   styleUrl: './dashboard.scss',
   templateUrl: './dashboard.html',
 })
-export class Dashboard implements OnInit {
+export class Dashboard implements OnInit, OnDestroy {
   profile = inject(ProfileService);
 
   orders = signal<OrderRef[]>([]);
@@ -107,7 +110,7 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
     }
     return d;
   });
-  
+
 
   periodeLabel = computed(() => {
     const map: Record<Periode, string> = {
@@ -243,6 +246,8 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
   });
 
   private charts: echarts.ECharts[] = [];
+  private renderedCharts = new Set<string>();
+  private scrollTriggers: ScrollTrigger[] = [];
 
   orderAktif = computed(() => this.orders().filter((o) => o.status !== 'Selesai').length);
   orderSelesai = computed(() => this.orders().filter((o) => o.status === 'Selesai').length);
@@ -391,15 +396,81 @@ canSeeFinance = computed(() => this.profile.canAccess(['admin', 'manager']));
     if (!qcRes.error) this.qcBatches.set((qcRes.data ?? []) as BatchRef[]);
     if (!shipRes.error) this.shipments.set((shipRes.data ?? []) as BatchRef[]);
     this.loading.set(false);
-    requestAnimationFrame(() => {
-      this.animateIn();
-      this.initCharts();
-    });
+    requestAnimationFrame(() => this.setupScrollAnimations());
+  }
+
+  ngOnDestroy() {
+    for (const t of this.scrollTriggers) t.kill();
+    this.scrollTriggers = [];
+    for (const c of this.charts) c.dispose();
+    this.charts = [];
+  }
+
+  /**
+   * Animasi dashboard berbasis scroll:
+   * - kartu KPI & panel muncul (fade + naik) saat masuk layar,
+   * - grafik baru digambar saat panelnya masuk layar,
+   * - bar progres terisi saat panelnya masuk layar.
+   */
+  setupScrollAnimations() {
+    const blocks = gsap.utils.toArray<HTMLElement>('.page .kpi-card, .page .panel');
+    if (blocks.length > 0) {
+      gsap.set(blocks, { opacity: 0, y: 24 });
+      const batch = ScrollTrigger.batch(blocks, {
+        start: 'top 88%',
+        once: true,
+        onEnter: (els) =>
+          gsap.to(els, {
+            opacity: 1,
+            y: 0,
+            duration: 0.55,
+            ease: 'power2.out',
+            stagger: 0.08,
+            overwrite: true,
+          }),
+      });
+      this.scrollTriggers.push(...batch);
+    }
+
+    const fills = gsap.utils.toArray<HTMLElement>('.page .progress-fill');
+    if (fills.length > 0) {
+      gsap.set(fills, { scaleX: 0, transformOrigin: 'left center' });
+      const batch = ScrollTrigger.batch(fills, {
+        start: 'top 94%',
+        once: true,
+        onEnter: (els) =>
+          gsap.to(els, {
+            scaleX: 1,
+            duration: 0.8,
+            ease: 'power2.out',
+            stagger: 0.08,
+            overwrite: true,
+          }),
+      });
+      this.scrollTriggers.push(...batch);
+    }
+
+    for (const id of ['chart-keuangan', 'chart-leadtime', 'chart-status', 'chart-stok', 'chart-mutasi']) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const trigger = ScrollTrigger.create({
+        trigger: el.closest('.panel') ?? el,
+        start: 'top 88%',
+        once: true,
+        onEnter: () => this.renderChart(id),
+      });
+      this.scrollTriggers.push(trigger);
+    }
+
+    ScrollTrigger.refresh();
   }
 
   /** Ambil gambar semua chart lalu buka dialog cetak rangkuman. */
 cetakRangkuman(): void {
   const ids = ['chart-keuangan', 'chart-leadtime', 'chart-status', 'chart-stok', 'chart-mutasi'];
+  // Grafik yang belum pernah di-scroll tetap harus ikut tercetak:
+  // gambar dulu semuanya (tanpa animasi) sebelum diambil gambarnya.
+  for (const id of ids) this.renderChart(id, false);
   const dark = this.themeService.theme() === 'dark';
   const hasil: Record<string, string> = {};
   for (const id of ids) {
@@ -431,7 +502,13 @@ chartImg(id: string): string {
 
   setPeriode(p: Periode) {
     this.periode.set(p);
-    requestAnimationFrame(() => this.initCharts());
+    // Hanya grafik yang sudah pernah tampil yang digambar ulang;
+    // sisanya akan memakai periode baru saat nanti di-scroll.
+    requestAnimationFrame(() => {
+      for (const id of ['chart-keuangan', 'chart-leadtime']) {
+        if (this.renderedCharts.has(id)) this.renderChart(id);
+      }
+    });
   }
 
   @HostListener('window:resize')
@@ -439,19 +516,26 @@ chartImg(id: string): string {
     for (const c of this.charts) c.resize();
   }
 
-  initCharts() {
-    for (const c of this.charts) c.dispose();
-    this.charts = [];
+  /** Gambar satu grafik (dipanggil saat panelnya masuk layar, ganti periode, atau cetak). */
+  renderChart(id: string, animateChart = true) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const existing = echarts.getInstanceByDom(el);
+    if (existing) {
+      existing.dispose();
+      this.charts = this.charts.filter((c) => c !== existing);
+    }
+    this.renderedCharts.add(id);
 
     const dark = this.themeService.theme() === 'dark';
 const textColor = dark ? 'rgba(242, 246, 252, 0.75)' : 'rgba(15, 23, 42, 0.75)';
 const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
 
-    const statusEl = document.getElementById('chart-status');
+    const statusEl = id === 'chart-status' ? el : null;
     if (statusEl) {
       const chart = echarts.init(statusEl);
       chart.setOption({
-        animationDuration: 1200,
+        animationDuration: animateChart ? 1200 : 0,
         animationEasing: 'cubicOut',
         tooltip: { trigger: 'item' },
         legend: { bottom: 0, textStyle: { color: textColor } },
@@ -483,12 +567,12 @@ const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
       this.charts.push(chart);
     }
 
-    const stokEl = document.getElementById('chart-stok');
+    const stokEl = id === 'chart-stok' ? el : null;
     if (stokEl) {
       const top = this.stokBahanTop();
       const chart = echarts.init(stokEl);
       chart.setOption({
-        animationDuration: 1200,
+        animationDuration: animateChart ? 1200 : 0,
         animationEasing: 'cubicOut',
         tooltip: { trigger: 'axis' },
         grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
@@ -521,12 +605,12 @@ const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
       this.charts.push(chart);
     }
 
-    const mutasiEl = document.getElementById('chart-mutasi');
+    const mutasiEl = id === 'chart-mutasi' ? el : null;
     if (mutasiEl) {
       const data = this.mutasi7Hari();
       const chart = echarts.init(mutasiEl);
       chart.setOption({
-        animationDuration: 1400,
+        animationDuration: animateChart ? 1400 : 0,
         animationEasing: 'cubicOut',
         tooltip: { trigger: 'axis' },
         legend: { top: 0, textStyle: { color: textColor } },
@@ -570,12 +654,12 @@ const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
       this.charts.push(chart);
     }
 
-    const keuanganEl = document.getElementById('chart-keuangan');
+    const keuanganEl = id === 'chart-keuangan' ? el : null;
     if (keuanganEl) {
       const data = this.keuanganChart();
       const chart = echarts.init(keuanganEl);
       chart.setOption({
-        animationDuration: 1200,
+        animationDuration: animateChart ? 1200 : 0,
         animationEasing: 'cubicOut',
         tooltip: {
           trigger: 'axis',
@@ -626,12 +710,12 @@ const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
       this.charts.push(chart);
     }
 
-    const leadEl = document.getElementById('chart-leadtime');
+    const leadEl = id === 'chart-leadtime' ? el : null;
     if (leadEl) {
       const rows = this.leadRows();
       const chart = echarts.init(leadEl);
       chart.setOption({
-        animationDuration: 1200,
+        animationDuration: animateChart ? 1200 : 0,
         animationEasing: 'cubicOut',
         tooltip: {
           trigger: 'axis',
@@ -699,22 +783,6 @@ const axisColor = dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
       });
       this.charts.push(chart);
     }
-  }
-
-  animateIn() {
-    animate('.kpi-card', {
-      opacity: [0, 1],
-      y: [16, 0],
-      delay: stagger(90),
-      duration: 500,
-      ease: 'outQuad',
-    });
-    animate('.progress-fill', {
-      scaleX: [0, 1],
-      delay: stagger(80, { start: 250 }),
-      duration: 800,
-      ease: 'outQuad',
-    });
   }
 
   formatMoney(n: number, currency: string): string {

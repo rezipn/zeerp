@@ -8,7 +8,7 @@
       </p>
     </div>
     <button type="button" class="btn-primary" (click)="toggleForm()">
-      {{ showForm() ? 'Tutup' : '+ Keluarkan Sisa' }}
+      {{ detailView() ? 'Tutup' : '+ Keluarkan Sisa' }}
     </button>
   </header>
 
@@ -19,48 +19,12 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    <section class="panel">
-      <h2>Stok Barang Sisa per Order</h2>
-      @if (sisaRows().length === 0) {
-        <p class="muted">Belum ada barang sisa. Sisa muncul dari reject pada QC.</p>
-      } @else {
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Order</th>
-                <th>Style</th>
-                <th>Sisa Tersedia</th>
-                <th>Status Order</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of sisaRows(); track row.id) {
-                <tr
-                  class="stock-row"
-                  [class.selected]="row.id === fOrderId()"
-                  (click)="pickOrder(row.id)"
-                >
-                  <td class="kode-cell">{{ row.no_order }}</td>
-                  <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
-                  <td>
-                    <strong>{{ formatNum(row.sisa) }} pcs</strong>
-                  </td>
-                  <td>
-                    <span class="badge">{{ row.status }}</span>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="hint">Klik order untuk mengisi form pengeluaran.</p>
-      }
-    </section>
-
-    @if (showForm()) {
+    @if (detailView()) {
       <section class="panel sisa-form-panel">
-        <h2>Keluarkan Barang Sisa</h2>
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+          <h2>{{ selectedOrder() ? 'Keluarkan Sisa — ' + selectedOrder()!.no_order : 'Keluarkan Barang Sisa' }}</h2>
+        </div>
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -72,7 +36,7 @@
           </label>
           <label>
             Order
-            <select [value]="fOrderId()" (change)="fOrderId.set($any($event.target).value)">
+            <select [value]="fOrderId()" (change)="onOrderChange($any($event.target).value)">
               <option value="">Pilih order…</option>
               @for (o of orders(); track o.id) {
                 <option [value]="o.id">
@@ -80,6 +44,21 @@
                 </option>
               }
             </select>
+          </label>
+          <label>
+            Warna
+            <input
+              type="text"
+              list="sisa-warna-list"
+              placeholder="cth: Hitam"
+              [value]="fWarna()"
+              (input)="fWarna.set($any($event.target).value)"
+            />
+            <datalist id="sisa-warna-list">
+              @for (w of orderWarnaList(); track w) {
+                <option [value]="w"></option>
+              }
+            </datalist>
           </label>
           <label>
             Qty Keluar (pcs)
@@ -114,68 +93,112 @@
           </button>
         </div>
       </section>
-    }
-
-    <section class="panel">
-      <h2>Riwayat Mutasi Barang Sisa</h2>
-      @if (movements().length === 0) {
-        <p class="muted">Belum ada mutasi barang sisa.</p>
-      } @else {
-        <div class="filter-bar">
-  <label class="filter-search">
-    <span>Cari</span>
-    <input type="search" placeholder="No order, style, sumber, keterangan…" [value]="q()" (input)="q.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Order</span>
-    <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
-      <option value="">Semua order</option>
-      @for (o of orders(); track o.id) {
-        <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    <span>Tanggal dari</span>
-    <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
-  </label>
-  <label>
-    <span>Tanggal sampai</span>
-    <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
-  </label>
-  <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
-</div>
-        <div class="table-wrap">
-          <table class="batch-table">
-            <thead>
-              <tr>
-                <th>Tanggal</th>
-                <th>Order</th>
-                <th>Masuk</th>
-                <th>Keluar</th>
-                <th>Sumber</th>
-                <th>Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (m of filteredMovements(); track m.id) {
+    } @else {
+      <section class="panel">
+        <h2>Stok Barang Sisa per Order</h2>
+        @if (sisaRows().length === 0) {
+          <p class="muted">Belum ada barang sisa. Sisa muncul dari reject pada QC.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td>{{ formatDate(m.tanggal) }}</td>
-                  <td>{{ m.orders?.no_order }} — {{ m.orders?.styles?.kode }}</td>
-                  <td>{{ isPositive(m.qty_masuk) ? formatNum(m.qty_masuk) + ' pcs' : '-' }}</td>
-                  <td>{{ isPositive(m.qty_keluar) ? formatNum(m.qty_keluar) + ' pcs' : '-' }}</td>
-                  <td>{{ sumberLabel(m.sumber_transaksi) }}</td>
-                  <td>{{ m.catatan ?? '-' }}</td>
-</tr>
-} @empty {
-<tr>
-<td colspan="6" class="muted">Tidak ada mutasi yang cocok dengan pencarian/filter.</td>
-</tr>
-}
-</tbody>
-          </table>
-        </div>
-      }
-    </section>
+                  <th>Order</th>
+                  <th>Style</th>
+                  <th>Sisa Tersedia</th>
+                  <th>Status Order</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of sisaRows(); track row.id) {
+                  <tr
+                    class="stock-row"
+                    [class.selected]="row.id === fOrderId()"
+                    (click)="pickOrder(row.id)"
+                  >
+                    <td class="kode-cell">{{ row.no_order }}</td>
+                    <td>{{ row.styles?.kode }} {{ row.styles?.nama }}</td>
+                    <td>
+                      <strong>{{ formatNum(row.sisa) }} pcs</strong>
+                      @for (w of sisaWarnaRows(row.id); track w.warna) {
+                        <div class="sisa-warna-line">{{ w.warna }}: {{ formatNum(w.sisa) }} pcs</div>
+                      }
+                    </td>
+                    <td>
+                      <span class="badge">{{ row.status }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">Klik order untuk mengisi form pengeluaran.</p>
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Riwayat Mutasi Barang Sisa</h2>
+        @if (movements().length === 0) {
+          <p class="muted">Belum ada mutasi barang sisa.</p>
+        } @else {
+          <div class="filter-bar">
+            <label class="filter-search">
+              <span>Cari</span>
+              <input type="search" placeholder="No order, style, warna, sumber, keterangan…" [value]="q()" (input)="q.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Order</span>
+              <select [value]="fOrderFilter()" (change)="fOrderFilter.set($any($event.target).value)">
+                <option value="">Semua order</option>
+                @for (o of orders(); track o.id) {
+                  <option [value]="o.id">{{ o.no_order }} — {{ o.styles?.kode }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>Tanggal dari</span>
+              <input type="date" [value]="fTglDari()" (change)="fTglDari.set($any($event.target).value)" />
+            </label>
+            <label>
+              <span>Tanggal sampai</span>
+              <input type="date" [value]="fTglSampai()" (change)="fTglSampai.set($any($event.target).value)" />
+            </label>
+            <button type="button" class="btn-mini" (click)="resetFilter()">Reset</button>
+          </div>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Order</th>
+                  <th>Warna</th>
+                  <th>Masuk</th>
+                  <th>Keluar</th>
+                  <th>Sumber</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of filteredMovements(); track m.id) {
+                  <tr>
+                    <td>{{ formatDate(m.tanggal) }}</td>
+                    <td>{{ m.orders?.no_order }} — {{ m.orders?.styles?.kode }}</td>
+                    <td>{{ m.warna ?? '-' }}</td>
+                    <td>{{ isPositive(m.qty_masuk) ? formatNum(m.qty_masuk) + ' pcs' : '-' }}</td>
+                    <td>{{ isPositive(m.qty_keluar) ? formatNum(m.qty_keluar) + ' pcs' : '-' }}</td>
+                    <td>{{ sumberLabel(m.sumber_transaksi) }}</td>
+                    <td>{{ m.catatan ?? '-' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="muted">Tidak ada mutasi yang cocok dengan pencarian/filter.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
 </div>

@@ -48,6 +48,7 @@ export class Smv implements OnInit {
     biaya_per_menit: 0,
   });
   selectedStyleId = signal<string | null>(null);
+  detailView = signal(false);
   loading = signal(true);
   errorMsg = signal('');
   // Filter daftar style & operasi
@@ -178,11 +179,16 @@ resetOpFilter() {
 
   selectStyle(id: string) {
     this.selectedStyleId.set(id);
+    this.detailView.set(true);
     requestAnimationFrame(() => {
       if (document.querySelector('.smv-panel')) {
-        animate('.smv-panel', { opacity: [0.4, 1], y: [6, 0], duration: 300, ease: 'outQuad' });
+        animate('.smv-panel', { opacity: [0, 1], y: [12, 0], duration: 320, ease: 'outQuad' });
       }
     });
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
   }
 
   async addOperation() {

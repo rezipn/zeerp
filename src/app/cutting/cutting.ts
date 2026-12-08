@@ -16,6 +16,7 @@ interface MaterialRef {
   kode: string;
   nama: string;
   satuan: string;
+  warna: string | null;
 }
 
 interface CuttingRow {
@@ -28,6 +29,7 @@ interface CuttingRow {
   rincian: string | null;
   sisa_bahan: number;
   catatan: string | null;
+  warna: string | null;
   created_at: string;
   orders: OrderRef | null;
   materials: MaterialRef | null;
@@ -100,34 +102,34 @@ export class Cutting implements OnInit {
   errorMsg = signal('');
 
   // Filter daftar cutting
-q = signal('');
-fOrderFilter = signal('');
-fTglDari = signal('');
-fTglSampai = signal('');
+  q = signal('');
+  fOrderFilter = signal('');
+  fTglDari = signal('');
+  fTglSampai = signal('');
 
-filteredBatches = computed(() => {
-  const k = this.q().trim().toLowerCase();
-  const o = this.fOrderFilter();
-  const dari = this.fTglDari();
-  const sampai = this.fTglSampai();
-  return this.batches().filter((b) => {
-    if (o && b.order_id !== o) return false;
-    const tgl = (b.tanggal ?? '').slice(0, 10);
-    if (dari && tgl < dari) return false;
-    if (sampai && tgl > sampai) return false;
-    if (!k) return true;
-    const teks =
-      `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.materials?.kode ?? ''} ${b.materials?.nama ?? ''} ${b.rincian ?? ''}`.toLowerCase();
-    return teks.includes(k);
+  filteredBatches = computed(() => {
+    const k = this.q().trim().toLowerCase();
+    const o = this.fOrderFilter();
+    const dari = this.fTglDari();
+    const sampai = this.fTglSampai();
+    return this.batches().filter((b) => {
+      if (o && b.order_id !== o) return false;
+      const tgl = (b.tanggal ?? '').slice(0, 10);
+      if (dari && tgl < dari) return false;
+      if (sampai && tgl > sampai) return false;
+      if (!k) return true;
+      const teks =
+        `${b.orders?.no_order ?? ''} ${b.orders?.styles?.kode ?? ''} ${b.materials?.kode ?? ''} ${b.materials?.nama ?? ''} ${b.warna ?? ''} ${b.rincian ?? ''}`.toLowerCase();
+      return teks.includes(k);
+    });
   });
-});
 
-resetFilter() {
-  this.q.set('');
-  this.fOrderFilter.set('');
-  this.fTglDari.set('');
-  this.fTglSampai.set('');
-}
+  resetFilter() {
+    this.q.set('');
+    this.fOrderFilter.set('');
+    this.fTglDari.set('');
+    this.fTglSampai.set('');
+  }
 
   showForm = signal(false);
   saving = signal(false);
@@ -144,6 +146,8 @@ resetFilter() {
   fRincian = signal('');
   fSisa = signal('');
   fCatatan = signal('');
+  fWarna = signal('');
+  orderWarnaList = signal<string[]>([]);
 
   selectedMaterial = computed(
     () => this.materials().find((m) => m.id === this.fMaterialId()) ?? null
@@ -274,7 +278,7 @@ resetFilter() {
           .from('orders')
           .select('id, no_order, style_id, status, styles(kode, nama)')
           .order('created_at', { ascending: false }),
-        supabase.from('materials').select('id, kode, nama, satuan').eq('aktif', true).order('kode'),
+        supabase.from('materials').select('id, kode, nama, satuan, warna').eq('aktif', true).order('kode'),
         supabase
           .from('stock_movements')
           .select('material_id, gudang, rak, no_lot, qty_masuk, qty_keluar')
@@ -373,7 +377,28 @@ resetFilter() {
     if (open) requestAnimationFrame(() => this.animateFormIn());
   }
 
-  startEdit(batch: CuttingRow) {
+  async onOrderChange(orderId: string) {
+    this.fOrderId.set(orderId);
+    if (!orderId) {
+      this.orderWarnaList.set([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('order_warna')
+      .select('warna')
+      .eq('order_id', orderId)
+      .order('warna');
+    this.orderWarnaList.set((data ?? []).map((r: { warna: string }) => r.warna));
+  }
+
+  onMaterialChange(materialId: string) {
+    this.fMaterialId.set(materialId);
+    this.fLokasi.set('');
+    const m = this.materials().find((x) => x.id === materialId) ?? null;
+    this.fWarna.set(m?.warna?.trim() ?? '');
+  }
+
+  async startEdit(batch: CuttingRow) {
     this.editingId.set(batch.id);
     this.fTanggal.set(batch.tanggal);
     this.fOrderId.set(batch.order_id);
@@ -391,6 +416,8 @@ resetFilter() {
     this.fRincian.set(batch.rincian ?? '');
     this.fSisa.set(Number(batch.sisa_bahan) > 0 ? this.formatNum(Number(batch.sisa_bahan)) : '');
     this.fCatatan.set(batch.catatan ?? '');
+    this.fWarna.set(batch.warna ?? '');
+    await this.onOrderChange(batch.order_id);
     this.showForm.set(true);
     requestAnimationFrame(() => {
       this.animateFormIn();
@@ -414,6 +441,8 @@ resetFilter() {
     this.fRincian.set('');
     this.fSisa.set('');
     this.fCatatan.set('');
+    this.fWarna.set('');
+    this.orderWarnaList.set([]);
   }
 
   askDelete(batch: CuttingRow) {
@@ -545,7 +574,8 @@ resetFilter() {
     rack: RackOption,
     terpakai: number,
     parts: PartQty[],
-    sisa: number
+    sisa: number,
+    warna: string | null
   ): Record<string, unknown>[] {
     const movements: Record<string, unknown>[] = [
       {
@@ -570,6 +600,7 @@ resetFilter() {
         order_id: orderId,
         gudang_tujuan: 'Cutting',
         bagian: p.bagian === 'Panel Umum' ? null : p.bagian,
+        warna,
         no_lot: rack.noLot,
         qty_masuk: p.qty,
         qty_keluar: 0,
@@ -640,6 +671,7 @@ resetFilter() {
       rincian: this.fRincian().trim() || null,
       sisa_bahan: sisa,
       catatan: this.fCatatan().trim() || null,
+      warna: this.fWarna().trim() || null,
     };
 
     let batchId: string;
@@ -654,7 +686,7 @@ resetFilter() {
         this.errorMsg.set('Gagal mengganti mutasi stok lama: ' + delErr.message);
         return;
       }
-      const movements = this.buildMovements(editing.id, order.id, material, rack, terpakai, parts, sisa);
+      const movements = this.buildMovements(editing.id, order.id, material, rack, terpakai, parts, sisa, this.fWarna().trim() || null);
       const { error: movErr } = await supabase.from('stock_movements').insert(movements);
       if (movErr) {
         this.saving.set(false);
@@ -683,7 +715,7 @@ resetFilter() {
         return;
       }
       batchId = (data as { id: string }).id;
-      const movements = this.buildMovements(batchId, order.id, material, rack, terpakai, parts, sisa);
+      const movements = this.buildMovements(batchId, order.id, material, rack, terpakai, parts, sisa, this.fWarna().trim() || null);
       const { error: movErr } = await supabase.from('stock_movements').insert(movements);
       if (movErr) {
         this.saving.set(false);

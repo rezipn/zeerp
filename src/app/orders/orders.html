@@ -20,7 +20,10 @@
   } @else {
     @if (showForm() && profile.canAccess(['admin', 'merchandiser', 'ppic'])) {
       <section class="panel order-form-panel">
-        <h2>{{ editingId() ? 'Edit Order' : 'Order Baru' }}</h2>
+        <div class="detail-head">
+          <button type="button" class="btn-back" (click)="cancelEdit()">← Kembali</button>
+          <h2>{{ editingId() ? 'Edit Order' : 'Order Baru' }}</h2>
+        </div>
         <div class="form-grid form-grid-2">
           <label>
             No Order
@@ -105,8 +108,7 @@
           }
         </div>
       </section>
-    }
-
+    } @else {
     <section class="panel">
       @if (orders().length === 0) {
         <p class="muted">Belum ada order. Buat order pertama lewat tombol "+ Order Baru".</p>
@@ -184,6 +186,7 @@
         </div>
       }
     </section>
+    }
   }
 
   @if (orderToDelete(); as o) {

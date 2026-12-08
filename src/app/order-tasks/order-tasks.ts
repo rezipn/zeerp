@@ -104,6 +104,11 @@ export class OrderTasks implements OnInit {
   taskToDelete = signal<OrderTask | null>(null);
   deleting = signal(false);
   expandedId = signal<string | null>(null);
+  detailView = signal(false);
+
+  selectedTask = computed(
+    () => this.tasks().find((t) => t.id === this.expandedId()) ?? null,
+  );
   loadingReplies = signal(false);
   sendingReply = signal(false);
   changingStatusId = signal<string | null>(null);
@@ -175,6 +180,8 @@ export class OrderTasks implements OnInit {
       this.filDepartemen.set('');
       this.filStatus.set('');
       this.expandedId.set(task.id);
+      this.detailView.set(true);
+      this.showForm.set(false);
       this.fBalasan.set('');
       if (!this.replies()[task.id]) void this.loadReplies(task.id);
       void this.markAsRead(task);
@@ -348,19 +355,21 @@ export class OrderTasks implements OnInit {
     await this.loadData();
   }
 
-  toggleExpand(task: OrderTask) {
-    if (this.expandedId() === task.id) {
-      this.expandedId.set(null);
-      this.fBalasan.set('');
-      return;
-    }
+  openDetail(task: OrderTask) {
     this.expandedId.set(task.id);
+    this.detailView.set(true);
     this.fBalasan.set('');
     if (!this.replies()[task.id]) {
       void this.loadReplies(task.id);
     }
     void this.markAsRead(task);
     void this.markRepliesRead(task.id);
+  }
+
+  exitDetail() {
+    this.detailView.set(false);
+    this.expandedId.set(null);
+    this.fBalasan.set('');
   }
 
   async sendReply(task: OrderTask) {
@@ -434,7 +443,7 @@ export class OrderTasks implements OnInit {
       this.errorMsg.set('Gagal menghapus tugas: ' + error.message);
       return;
     }
-    if (this.expandedId() === task.id) this.expandedId.set(null);
+    if (this.expandedId() === task.id) this.exitDetail();
     this.errorMsg.set('');
     await this.loadData();
   }

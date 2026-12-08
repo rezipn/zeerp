@@ -152,6 +152,7 @@ export class Traceability implements OnInit {
   profile = inject(ProfileService);
 
   tab = signal<'order' | 'lot'>('order');
+  detailView = signal(false);
   loading = signal(true);
   loadingDetail = signal(false);
   errorMsg = signal('');
@@ -426,13 +427,25 @@ selectOrder(id: string) {
     o ? `${o.no_order} — ${o.styles?.kode ?? ''} ${o.styles?.nama ?? ''}`.trim() : '',
   );
   this.orderOpen.set(false);
+  this.detailView.set(true);
   void this.onOrderChange(id);
 }
 
 clearOrder() {
   this.orderQuery.set('');
   this.orderOpen.set(true);
+  this.detailView.set(false);
   void this.onOrderChange('');
+}
+
+exitDetail() {
+  this.detailView.set(false);
+  if (this.tab() === 'order') {
+    this.orderQuery.set('');
+    void this.onOrderChange('');
+  } else {
+    this.lotNo.set('');
+  }
 }
 
 closeOrderSoon() {

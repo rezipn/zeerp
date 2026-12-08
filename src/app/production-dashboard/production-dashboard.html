@@ -22,6 +22,126 @@
     <app-loader />
   } @else if (activeOrders().length === 0) {
     <div class="empty">Belum ada order aktif.</div>
+  } @else if (detailView() && selectedSummary(); as s) {
+    <div class="detail-head">
+      <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+      <h2>{{ s.order.no_order }} — {{ s.order.styles?.kode ?? '-' }} {{ s.order.styles?.nama ?? '' }}</h2>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <p class="kpi-label">Style</p>
+        <p class="kpi-value">{{ s.order.styles?.kode ?? '-' }}</p>
+        <p class="kpi-sub">{{ s.order.styles?.nama ?? '-' }}</p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Buyer</p>
+        <p class="kpi-value">{{ s.order.buyers?.nama ?? '-' }}</p>
+        <p class="kpi-sub">{{ s.order.no_order }}</p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Qty Order</p>
+        <p class="kpi-value">{{ formatNum(s.qty) }} pcs</p>
+        <p class="kpi-sub">target selesai: {{ formatDate(s.deadline) }}</p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Deadline</p>
+        <p class="kpi-value">{{ formatDate(s.deadline) }}</p>
+        <p class="kpi-sub" [class.late]="(s.sisaHari ?? 0) < 0">{{ s.sisaHariLabel }}</p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Total Jadi</p>
+        <p class="kpi-value">{{ formatNum(s.jadi) }} pcs</p>
+        <p class="kpi-sub">hanya baris berstatus 'tutup'</p>
+      </div>
+      <div class="kpi-card kpi-wide">
+        <p class="kpi-label">Progres</p>
+        <p class="kpi-value">{{ formatPersen(s.progres) }}</p>
+        <div class="progress" role="progressbar" [attr.aria-valuenow]="s.progres * 100">
+          <div
+            class="progress-fill"
+            [class.over]="s.progres > 1"
+            [style.width.%]="s.progres > 1 ? 100 : s.progres * 100"
+          ></div>
+        </div>
+        <p class="kpi-sub">{{ formatNum(s.jadi) }} dari {{ formatNum(s.qty) }} pcs</p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Pace — Harapan Hari Ini</p>
+        <p class="kpi-value">{{ s.harapan === null ? '-' : formatNum(s.harapan) + ' pcs' }}</p>
+        <p class="kpi-sub">
+          @if (s.selisihPace === null) {
+            tanpa deadline — pace tidak dihitung
+          } @else {
+            selisih
+            <span [class.pos]="s.selisihPace > 0" [class.neg]="s.selisihPace < 0">
+              {{ s.selisihPace > 0 ? '+' : '' }}{{ formatNum(s.selisihPace) }} pcs
+            </span>
+          }
+        </p>
+      </div>
+      <div class="kpi-card">
+        <p class="kpi-label">Status Pace</p>
+        <p class="kpi-value">
+          <span
+            class="badge"
+            [class.badge-ok]="s.statusPace === 'Mendahului'"
+            [class.badge-warn]="s.statusPace === 'Tepat'"
+            [class.badge-bad]="s.statusPace === 'Tertinggal'"
+          >
+            {{ s.statusPace }}
+          </span>
+        </p>
+        <p class="kpi-sub">toleransi max(2% qty, 2 pcs)</p>
+      </div>
+    </div>
+
+    <section class="panel">
+      <h2>Per Line — {{ s.order.no_order }}</h2>
+      <div class="table-wrap">
+        <table class="line-table">
+          <thead>
+            <tr>
+              <th>Line</th>
+              <th class="num">Target</th>
+              <th class="num">Aktual</th>
+              <th class="num">Selisih</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of lineRows(s.order.id); track r.lineId || r.lineNama) {
+              <tr
+                [class.tertinggal]="r.status === 'Tertinggal'"
+                [class.belum]="r.status === 'Belum jalan'"
+              >
+                <td>Line {{ r.lineNama }}</td>
+                <td class="num">{{ formatNum(r.target) }}</td>
+                <td class="num">{{ formatNum(r.aktual) }}</td>
+                <td class="num" [class.pos]="r.selisih > 0" [class.neg]="r.selisih < 0">
+                  {{ r.selisih > 0 ? '+' : '' }}{{ formatNum(r.selisih) }}
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-ok]="r.status === 'Tercapai'"
+                    [class.badge-bad]="r.status === 'Tertinggal'"
+                    [class.badge-muted]="r.status === 'Belum jalan'"
+                  >
+                    {{ r.status }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="note">
+        Target dan Aktual hanya menghitung baris berstatus 'tutup'; output hari
+        berjalan (draft) baru dihitung setelah Tutup Hari. Jumlah Aktual semua
+        line selalu sama dengan Total Jadi di atas.
+      </p>
+    </section>
   } @else {
     <div class="total-strip">
       Total Qty Jadi (semua order aktif):
@@ -59,121 +179,41 @@
       </div>
     </div>
 
-    @if (selectedSummary(); as s) {
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <p class="kpi-label">Style</p>
-          <p class="kpi-value">{{ s.order.styles?.kode ?? '-' }}</p>
-          <p class="kpi-sub">{{ s.order.styles?.nama ?? '-' }}</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Buyer</p>
-          <p class="kpi-value">{{ s.order.buyers?.nama ?? '-' }}</p>
-          <p class="kpi-sub">{{ s.order.no_order }}</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Qty Order</p>
-          <p class="kpi-value">{{ formatNum(s.qty) }} pcs</p>
-          <p class="kpi-sub">target selesai: {{ formatDate(s.deadline) }}</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Deadline</p>
-          <p class="kpi-value">{{ formatDate(s.deadline) }}</p>
-          <p class="kpi-sub" [class.late]="(s.sisaHari ?? 0) < 0">{{ s.sisaHariLabel }}</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Total Jadi</p>
-          <p class="kpi-value">{{ formatNum(s.jadi) }} pcs</p>
-          <p class="kpi-sub">hanya baris berstatus 'tutup'</p>
-        </div>
-        <div class="kpi-card kpi-wide">
-          <p class="kpi-label">Progres</p>
-          <p class="kpi-value">{{ formatPersen(s.progres) }}</p>
-          <div class="progress" role="progressbar" [attr.aria-valuenow]="s.progres * 100">
-            <div
-              class="progress-fill"
-              [class.over]="s.progres > 1"
-              [style.width.%]="s.progres > 1 ? 100 : s.progres * 100"
-            ></div>
-          </div>
-          <p class="kpi-sub">{{ formatNum(s.jadi) }} dari {{ formatNum(s.qty) }} pcs</p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Pace — Harapan Hari Ini</p>
-          <p class="kpi-value">{{ s.harapan === null ? '-' : formatNum(s.harapan) + ' pcs' }}</p>
-          <p class="kpi-sub">
-            @if (s.selisihPace === null) {
-              tanpa deadline — pace tidak dihitung
-            } @else {
-              selisih
-              <span [class.pos]="s.selisihPace > 0" [class.neg]="s.selisihPace < 0">
-                {{ s.selisihPace > 0 ? '+' : '' }}{{ formatNum(s.selisihPace) }} pcs
-              </span>
-            }
-          </p>
-        </div>
-        <div class="kpi-card">
-          <p class="kpi-label">Status Pace</p>
-          <p class="kpi-value">
+    <div class="order-cards">
+      @for (o of orderOptions(); track o.id) {
+        @let s = summaryOf(o);
+        <button type="button" class="order-card" (click)="selectOrder(o.id)">
+          <span class="oc-top">
+            <span class="oc-no">{{ o.no_order }}</span>
             <span
               class="badge"
               [class.badge-ok]="s.statusPace === 'Mendahului'"
               [class.badge-warn]="s.statusPace === 'Tepat'"
               [class.badge-bad]="s.statusPace === 'Tertinggal'"
+              [class.badge-muted]="s.statusPace === '-'"
             >
               {{ s.statusPace }}
             </span>
-          </p>
-          <p class="kpi-sub">toleransi max(2% qty, 2 pcs)</p>
-        </div>
-      </div>
-
-      <section class="panel">
-        <h2>Per Line — {{ s.order.no_order }}</h2>
-        <div class="table-wrap">
-          <table class="line-table">
-            <thead>
-              <tr>
-                <th>Line</th>
-                <th class="num">Target</th>
-                <th class="num">Aktual</th>
-                <th class="num">Selisih</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of lineRows(s.order.id); track r.lineId || r.lineNama) {
-                <tr
-                  [class.tertinggal]="r.status === 'Tertinggal'"
-                  [class.belum]="r.status === 'Belum jalan'"
-                >
-                  <td>Line {{ r.lineNama }}</td>
-                  <td class="num">{{ formatNum(r.target) }}</td>
-                  <td class="num">{{ formatNum(r.aktual) }}</td>
-                  <td class="num" [class.pos]="r.selisih > 0" [class.neg]="r.selisih < 0">
-                    {{ r.selisih > 0 ? '+' : '' }}{{ formatNum(r.selisih) }}
-                  </td>
-                  <td>
-                    <span
-                      class="badge"
-                      [class.badge-ok]="r.status === 'Tercapai'"
-                      [class.badge-bad]="r.status === 'Tertinggal'"
-                      [class.badge-muted]="r.status === 'Belum jalan'"
-                    >
-                      {{ r.status }}
-                    </span>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <p class="note">
-          Target dan Aktual hanya menghitung baris berstatus 'tutup'; output hari
-          berjalan (draft) baru dihitung setelah Tutup Hari. Jumlah Aktual semua
-          line selalu sama dengan Total Jadi di atas.
-        </p>
-      </section>
-    }
+          </span>
+          <span class="oc-style">{{ o.styles?.kode ?? '-' }} {{ o.styles?.nama ?? '' }}</span>
+          <span class="oc-meta">
+            {{ o.buyers?.nama ?? '-' }} · deadline {{ formatDate(s.deadline) }} ({{ s.sisaHariLabel }})
+          </span>
+          <span class="progress">
+            <span
+              class="progress-fill"
+              [class.over]="s.progres > 1"
+              [style.width.%]="s.progres > 1 ? 100 : s.progres * 100"
+            ></span>
+          </span>
+          <span class="oc-meta">
+            {{ formatNum(s.jadi) }} dari {{ formatNum(s.qty) }} pcs · {{ formatPersen(s.progres) }}
+          </span>
+        </button>
+      } @empty {
+        <p class="muted">Tidak ada order yang cocok dengan pencarian.</p>
+      }
+    </div>
+    <p class="hint">Klik order untuk melihat detail per line.</p>
   }
 </div>
