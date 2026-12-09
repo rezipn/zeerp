@@ -4,14 +4,6 @@
       <h1>Dashboard Produksi</h1>
       <p>Target vs realisasi per order dan per line — khusus admin, manager, dan PPIC.</p>
     </div>
-    <button
-      type="button"
-      class="btn-export"
-      [disabled]="loading() || activeOrders().length === 0"
-      (click)="exportXlsx()"
-    >
-      ⬇ Export XLSX
-    </button>
   </header>
 
   @if (errorMsg()) {
@@ -21,7 +13,7 @@
   @if (loading()) {
     <app-loader />
   } @else if (activeOrders().length === 0) {
-    <div class="empty">Belum ada order aktif.</div>
+    <div class="empty">Belum ada order.</div>
   } @else if (detailView() && selectedSummary(); as s) {
     <div class="detail-head">
       <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
@@ -97,6 +89,54 @@
     </div>
 
     <section class="panel">
+      <div class="stage-head">
+        <h2>Progres per Departemen — {{ s.order.no_order }}</h2>
+        <button type="button" class="btn-export" [disabled]="exporting()" (click)="exportOrder()">
+          {{ exporting() ? 'Menarik data…' : '⬇ Export Excel Order Ini' }}
+        </button>
+      </div>
+      @if (stageLoading()) {
+        <p class="note">Memuat progres departemen…</p>
+      } @else {
+        @if (bottleneck(); as b) {
+          <div class="alert stage-alert">
+            Titik macet: <strong>{{ b.nama }}</strong> — {{ formatNum(b.antre) }} pcs menunggu,
+            {{ b.terakhir ? 'aktivitas terakhir ' + formatDate(b.terakhir) + ' (' + b.hariSejak + ' hari lalu)' : 'belum pernah jalan' }}.
+          </div>
+        }
+        <div class="stage-list">
+          @for (r of stageRows(); track r.nama) {
+            <div class="stage-row">
+              <div class="stage-head">
+                <strong>{{ r.nama }}</strong>
+                <span
+                  class="badge"
+                  [class.badge-ok]="r.status === 'Selesai' || r.status === 'Berjalan'"
+                  [class.badge-warn]="r.status === 'Tertinggal'"
+                  [class.badge-bad]="r.status === 'Macet'"
+                  [class.badge-muted]="r.status === 'Belum mulai'"
+                >{{ r.status }}</span>
+              </div>
+              <span class="progress">
+                <span
+                  class="progress-fill"
+                  [class.over]="r.persen > 1"
+                  [style.width.%]="r.persen > 1 ? 100 : r.persen * 100"
+                ></span>
+              </span>
+              <p class="oc-meta">
+                {{ formatNum(r.qty) }} dari {{ formatNum(s.qty) }} pcs · {{ formatPersen(r.persen) }}
+                @if (r.antre > 0 && r.status !== 'Selesai') { · antre {{ formatNum(r.antre) }} pcs }
+                · {{ r.catatan }}
+                @if (r.terakhir) { · terakhir {{ formatDate(r.terakhir) }} }
+              </p>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="panel">
       <h2>Per Line — {{ s.order.no_order }}</h2>
       <div class="table-wrap">
         <table class="line-table">
@@ -144,32 +184,32 @@
     </section>
   } @else {
     <section class="panel export-panel">
-  <h2>Export Laporan Produksi per Periode</h2>
-  <div class="filter-bar">
-    <label>
-      <span>Dari tanggal</span>
-      <input type="date" [value]="expDari()" (change)="expDari.set($any($event.target).value)" />
-    </label>
-    <label>
-      <span>Sampai tanggal</span>
-      <input type="date" [value]="expSampai()" (change)="expSampai.set($any($event.target).value)" />
-    </label>
-    <button type="button" class="btn-mini" (click)="presetPeriode('bulan-ini')">Bulan Ini</button>
-    <button type="button" class="btn-mini" (click)="presetPeriode('bulan-lalu')">Bulan Lalu</button>
-    <button type="button" class="btn-export" [disabled]="exporting()" (click)="exportPeriode()">
-      {{ exporting() ? 'Menarik data…' : '⬇ Export Excel Periode' }}
-    </button>
-  </div>
-  <p class="note">
-    Isi Excel: Ringkasan per Order, Ringkasan per Line, dan Detail Harian
-    (termasuk order yang sudah Selesai). Hanya data yang sudah Tutup Hari.
-  </p>
-</section>
+      <h2>Export Laporan Produksi per Periode</h2>
+      <div class="filter-bar">
+        <label>
+          <span>Dari tanggal</span>
+          <input type="date" [value]="expDari()" (change)="expDari.set($any($event.target).value)" />
+        </label>
+        <label>
+          <span>Sampai tanggal</span>
+          <input type="date" [value]="expSampai()" (change)="expSampai.set($any($event.target).value)" />
+        </label>
+        <button type="button" class="btn-mini" (click)="presetPeriode('bulan-ini')">Bulan Ini</button>
+        <button type="button" class="btn-mini" (click)="presetPeriode('bulan-lalu')">Bulan Lalu</button>
+        <button type="button" class="btn-export" [disabled]="exporting()" (click)="exportPeriode()">
+          {{ exporting() ? 'Menarik data…' : '⬇ Export Excel Periode' }}
+        </button>
+      </div>
+      <p class="note">
+        Isi Excel: Ringkasan per Order, Ringkasan per Line, dan Detail Harian
+        (termasuk order yang sudah Selesai). Hanya data yang sudah Tutup Hari.
+      </p>
+    </section>
 
     <div class="total-strip">
-      Total Qty Jadi (semua order aktif):
+      Total Qty Jadi (semua order):
       <strong>{{ formatNum(totalJadiAktif()) }} pcs</strong>
-      <span class="muted">dari {{ activeOrders().length }} order aktif</span>
+      <span class="muted">dari {{ activeOrders().length }} order</span>
     </div>
 
     <div class="order-picker">
@@ -185,7 +225,7 @@
           (blur)="closeOrderSoon()"
         />
         @if (orderOpen()) {
-          <ul class="combo-list">
+          <ul class="combo-list" data-lenis-prevent>
             @if (orderOptions().length === 0) {
               <li class="combo-empty">Tidak ada order yang cocok.</li>
             } @else {
@@ -200,6 +240,11 @@
           </ul>
         }
       </div>
+      <button type="button" class="toggle-selesai" [class.on]="hideSelesai()" (click)="hideSelesai.set(!hideSelesai())">
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        Sembunyikan order Selesai
+      </button>
+      <span class="order-count">{{ activeOrders().length }} order</span>
     </div>
 
     <div class="order-cards">
