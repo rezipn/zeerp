@@ -64,6 +64,27 @@ interface HourlyRef {
   qty: number;
 }
 
+interface ExportDailyRef {
+  id: string;
+  tanggal: string;
+  line_id: string;
+  order_id: string | null;
+  warna: string | null;
+  mp: number;
+  jam_kerja: number;
+  target_per_day: number | null;
+  smv_snapshot: number | null;
+  orders: {
+    no_order: string;
+    qty_order: number;
+    status: string;
+    styles: { kode: string; nama: string } | null;
+    buyers: { nama: string } | null;
+  } | null;
+  lines: { nama: string; urutan: number } | null;
+}
+
+
 type StatusPace = 'Mendahului' | 'Tepat' | 'Tertinggal' | '-';
 type StatusLine = 'Tercapai' | 'Tertinggal' | 'Belum jalan';
 
@@ -106,6 +127,12 @@ export class ProductionDashboard implements OnInit {
   errorMsg = signal('');
   selectedOrderId = signal('');
   detailView = signal(false);
+
+  // Periode export Excel (default: tanggal 1 bulan ini s.d. hari ini).
+expDari = signal(new Date().toLocaleDateString('en-CA').slice(0, 8) + '01');
+expSampai = signal(new Date().toLocaleDateString('en-CA'));
+exporting = signal(false);
+
 
   // Pencarian order di pemilih order (ketik no order / kode / nama style / buyer).
   orderQuery = signal('');
@@ -368,6 +395,163 @@ export class ProductionDashboard implements OnInit {
     // Tutup setelah klik opsi sempat jalan (blur terjadi sebelum click).
     setTimeout(() => this.orderOpen.set(false), 150);
   }
+
+  /** Preset periode export: 'bulan-ini' atau 'bulan-lalu'. */
+presetPeriode(jenis: 'bulan-ini' | 'bulan-lalu'): void {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + (jenis === 'bulan-lalu' ? -1 : 0);
+  const awal = new Date(y, m, 1);
+  const akhir = jenis === 'bulan-lalu' ? new Date(y, m + 1, 0) : now;
+  this.expDari.set(awal.toLocaleDateString('en-CA'));
+  this.expSampai.set(akhir.toLocaleDateString('en-CA'));
+}
+
+// --- Export Excel per periode -----------------------------------------
+// Menarik production_daily status 'tutup' dengan tanggal di antara
+// expDari..expSampai (inklusif), SEMUA order (termasuk yang sudah
+// Selesai, supaya laporan bulan lalu utuh). Aktual = sum
+// production_hourly.qty per baris harian — sumber sama dengan
+// Total Jadi di kartu order.
+// 3 sheet: Ringkasan per Order, Ringkasan per Line, Detail Harian.
+async exportPeriode(): Promise<void> {
+  const dari = this.expDari();
+  const sampai = this.expSampai();
+  if (!dari || !sampai || dari > sampai) {
+    this.errorMsg.set('Periode export tidak valid: tanggal "dari" harus sebelum/sama dengan "sampai".');
+    return;
+  }
+  this.exporting.set(true);
+  this.errorMsg.set('');
+  try {
+    const dailyRes = await supabase
+      .from('production_daily')
+      .select(
+        'id, tanggal, line_id, order_id, warna, mp, jam_kerja, target_per_day, smv_snapshot, ' +
+          'orders(no_order, qty_order, status, styles(kode, nama), buyers(nama)), lines(nama, urutan)',
+      )
+      .eq('status', 'tutup')
+      .gte('tanggal', dari)
+      .lte('tanggal', sampai)
+      .order('tanggal')
+      .order('created_at');
+    if (dailyRes.error) throw new Error(dailyRes.error.message);
+    const daily = (dailyRes.data ?? []) as unknown as ExportDailyRef[];
+    if (daily.length === 0) {
+      this.errorMsg.set(`Tidak ada data produksi (status tutup) pada periode ${this.formatDate(dari)} s.d. ${this.formatDate(sampai)}.`);
+      return;
+    }
+
+    const hourlyRes = await supabase
+      .from('production_hourly')
+      .select('daily_id, qty')
+      .in('daily_id', daily.map((d) => d.id));
+    if (hourlyRes.error) throw new Error(hourlyRes.error.message);
+    const aktualByDaily = new Map<string, number>();
+    for (const h of (hourlyRes.data ?? []) as HourlyRef[]) {
+      aktualByDaily.set(h.daily_id, (aktualByDaily.get(h.daily_id) ?? 0) + Number(h.qty));
+    }
+
+    interface Agg { target: number; aktual: number; hari: Set<string> }
+    const perOrder = new Map<string, Agg & { ref: ExportDailyRef }>();
+    const perLine = new Map<string, Agg & { nama: string; urutan: number }>();
+    const detail: (string | number)[][] = [];
+    for (const d of daily) {
+      const target = Number(d.target_per_day ?? 0);
+      const aktual = aktualByDaily.get(d.id) ?? 0;
+      const oKey = d.order_id ?? '(tanpa order)';
+      if (!perOrder.has(oKey)) perOrder.set(oKey, { target: 0, aktual: 0, hari: new Set(), ref: d });
+      const po = perOrder.get(oKey)!;
+      po.target += target; po.aktual += aktual; po.hari.add(d.tanggal);
+      const lKey = d.line_id;
+      if (!perLine.has(lKey)) perLine.set(lKey, { target: 0, aktual: 0, hari: new Set(), nama: d.lines?.nama ?? '-', urutan: d.lines?.urutan ?? 99 });
+      const pl = perLine.get(lKey)!;
+      pl.target += target; pl.aktual += aktual; pl.hari.add(d.tanggal);
+
+      const mp = Number(d.mp ?? 0);
+      const jam = Number(d.jam_kerja ?? 0);
+      const smv = d.smv_snapshot === null ? null : Number(d.smv_snapshot);
+      const eff = smv !== null && mp > 0 && jam > 0 ? Math.round(((smv * aktual) / (mp * jam * 60)) * 1000) / 10 : '-';
+      detail.push([
+        this.formatDate(d.tanggal),
+        d.orders?.no_order ?? '-',
+        `${d.orders?.styles?.kode ?? '-'} ${d.orders?.styles?.nama ?? ''}`.trim(),
+        d.warna ?? '-',
+        `Line ${d.lines?.nama ?? '-'}`,
+        mp, jam, smv ?? '-', target, aktual, aktual - target, eff,
+      ]);
+    }
+
+    const judul = `LAPORAN PRODUKSI ${this.formatDate(dari).toUpperCase()} — ${this.formatDate(sampai).toUpperCase()}`;
+    const buatSheet = (header: string[], rows: (string | number)[][], cols: number[], totalCols: number[]) => {
+      const aoa: (string | number)[][] = [[judul], [], header, ...rows];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = cols.map((wch) => ({ wch }));
+      ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: header.length - 1 } }];
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: 2 + rows.length, c: header.length - 1 } }) };
+      // Baris TOTAL dengan rumus Excel supaya bisa diaudit/diubah.
+      const totalRow = 3 + rows.length;
+      const total: (string | number)[] = header.map(() => '');
+      total[0] = 'TOTAL';
+      for (const c of totalCols) {
+        const col = XLSX.utils.encode_col(c);
+        total[c] = `=SUM(${col}4:${col}${totalRow})`;
+      }
+      XLSX.utils.sheet_add_aoa(ws, [total], { origin: { r: totalRow, c: 0 } });
+      for (const c of totalCols) {
+        const cell = ws[XLSX.utils.encode_cell({ r: totalRow, c })];
+        if (cell) {
+          cell.t = 'n';
+          cell.f = String(total[c]).slice(1);
+          // Nilai cache hasil hitung JS (SheetJS butuh v + f bersamaan).
+          cell.v = rows.reduce((s, r) => s + (typeof r[c] === 'number' ? (r[c] as number) : 0), 0);
+        }
+      }
+      return ws;
+    };
+
+    const orderRows = [...perOrder.values()]
+      .sort((a, b) => (a.ref.orders?.no_order ?? '').localeCompare(b.ref.orders?.no_order ?? ''))
+      .map((po) => {
+        const o = po.ref.orders;
+        return [
+          o?.no_order ?? '-',
+          `${o?.styles?.kode ?? '-'} ${o?.styles?.nama ?? ''}`.trim(),
+          o?.buyers?.nama ?? '-',
+          o?.qty_order ?? '-',
+          o?.status ?? '-',
+          po.hari.size, po.target, po.aktual, po.aktual - po.target,
+          po.target > 0 ? Math.round((po.aktual / po.target) * 1000) / 10 : '-',
+        ] as (string | number)[];
+      });
+    const lineRowsX = [...perLine.values()]
+      .sort((a, b) => a.urutan - b.urutan)
+      .map((pl) => [
+        `Line ${pl.nama}`, pl.hari.size, pl.target, pl.aktual, pl.aktual - pl.target,
+        pl.target > 0 ? Math.round((pl.aktual / pl.target) * 1000) / 10 : '-',
+      ] as (string | number)[]);
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, buatSheet(
+      ['No Order', 'Style', 'Buyer', 'Qty Order', 'Status Order', 'Hari Produksi', 'Target Periode', 'Aktual Periode', 'Selisih', 'Pencapaian %'],
+      orderRows, [14, 28, 18, 11, 13, 13, 14, 14, 10, 13], [6, 7, 8],
+    ), 'Ringkasan per Order');
+    XLSX.utils.book_append_sheet(wb, buatSheet(
+      ['Line', 'Hari Produksi', 'Target Periode', 'Aktual Periode', 'Selisih', 'Pencapaian %'],
+      lineRowsX, [12, 13, 14, 14, 10, 13], [2, 3, 4],
+    ), 'Ringkasan per Line');
+    XLSX.utils.book_append_sheet(wb, buatSheet(
+      ['Tanggal', 'No Order', 'Style', 'Warna', 'Line', 'MP', 'Jam Kerja', 'SMV', 'Target', 'Aktual', 'Selisih', 'EFF %'],
+      detail, [14, 14, 28, 12, 10, 8, 10, 9, 10, 10, 10, 9], [8, 9, 10],
+    ), 'Detail Harian');
+    XLSX.writeFile(wb, `laporan-produksi-${dari}_sd_${sampai}.xlsx`);
+  } catch (e) {
+    this.errorMsg.set('Gagal export periode: ' + (e instanceof Error ? e.message : String(e)));
+  } finally {
+    this.exporting.set(false);
+  }
+}
+
 
   // --- Export XLSX (SheetJS) --------------------------------------------
   // 2 sheet: "Ringkasan Order" (satu baris per order aktif) dan

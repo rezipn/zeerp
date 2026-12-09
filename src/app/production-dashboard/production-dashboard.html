@@ -143,6 +143,29 @@
       </p>
     </section>
   } @else {
+    <section class="panel export-panel">
+  <h2>Export Laporan Produksi per Periode</h2>
+  <div class="filter-bar">
+    <label>
+      <span>Dari tanggal</span>
+      <input type="date" [value]="expDari()" (change)="expDari.set($any($event.target).value)" />
+    </label>
+    <label>
+      <span>Sampai tanggal</span>
+      <input type="date" [value]="expSampai()" (change)="expSampai.set($any($event.target).value)" />
+    </label>
+    <button type="button" class="btn-mini" (click)="presetPeriode('bulan-ini')">Bulan Ini</button>
+    <button type="button" class="btn-mini" (click)="presetPeriode('bulan-lalu')">Bulan Lalu</button>
+    <button type="button" class="btn-export" [disabled]="exporting()" (click)="exportPeriode()">
+      {{ exporting() ? 'Menarik data…' : '⬇ Export Excel Periode' }}
+    </button>
+  </div>
+  <p class="note">
+    Isi Excel: Ringkasan per Order, Ringkasan per Line, dan Detail Harian
+    (termasuk order yang sudah Selesai). Hanya data yang sudah Tutup Hari.
+  </p>
+</section>
+
     <div class="total-strip">
       Total Qty Jadi (semua order aktif):
       <strong>{{ formatNum(totalJadiAktif()) }} pcs</strong>
