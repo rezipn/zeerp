@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35734717/README.md)
 # zeerp — ERP Garment Berbasis Web
 
 ![Angular](https://img.shields.io/badge/Angular-Standalone%20Components-dd0031?logo=angular)
