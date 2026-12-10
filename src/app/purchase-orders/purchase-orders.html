@@ -23,7 +23,7 @@
   @if (loading()) {
     <app-loader />
   } @else {
-    @if (showSettings()) {
+    @if (showSettings() && !showForm()) {
       <section class="panel po-settings-panel">
         <h2>Pengaturan Perusahaan &amp; Tanda Tangan</h2>
         <div class="form-grid form-grid-2">
@@ -87,8 +87,11 @@
     }
 
     @if (showForm()) {
-      <section class="panel po-form-panel">
-        <h2>{{ editingId() ? 'Edit Purchase Order ' + editingNoPo() : 'Purchase Order Baru' }}</h2>
+  <div class="detail-head">
+    <button type="button" class="btn-back" (click)="cancelEdit()">← Kembali</button>
+    <h2>{{ editingId() ? 'Edit Purchase Order ' + editingNoPo() : 'Purchase Order Baru' }}</h2>
+  </div>
+  <section class="panel po-form-panel">
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -277,10 +280,9 @@
 @if (editingId()) {
   <button type="button" class="btn-ghost btn-save" (click)="cancelEdit()">Batal Edit</button>
 }
-      </section>
-    }
-
-    <section class="panel">
+     </section>
+} @else {
+<section class="panel">
       @if (pos().length === 0) {
         <p class="muted">Belum ada Purchase Order. Buat PO pertama lewat tombol "+ PO Baru".</p>
       } @else {
@@ -345,8 +347,9 @@
           </table>
         </div>
       }
-    </section>
-  }
+</section>
+}
+}
 </div>
 
 @if (printPo()) {

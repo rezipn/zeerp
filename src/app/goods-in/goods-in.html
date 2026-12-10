@@ -17,8 +17,11 @@
     <app-loader />
   } @else {
     @if (showForm()) {
-      <section class="panel receipt-form-panel">
-        <h2>{{ editingId() ? 'Edit Penerimaan' : 'Penerimaan Baru' }}</h2>
+  <div class="detail-head">
+    <button type="button" class="btn-back" (click)="cancelEdit()">← Kembali</button>
+    <h2>{{ editingId() ? 'Edit Penerimaan' : 'Penerimaan Baru' }}</h2>
+  </div>
+  <section class="panel receipt-form-panel">
         <div class="form-grid form-grid-2">
           <label>
             Tanggal
@@ -81,9 +84,8 @@
           }
         </div>
       </section>
-    }
-
-    <section class="panel">
+} @else {
+<section class="panel">
       @if (receipts().length === 0) {
         <p class="muted">Belum ada penerimaan. Catat penerimaan pertama lewat tombol "+ Barang Masuk".</p>
       } @else {
@@ -152,10 +154,11 @@
           </table>
         </div>
       }
-    </section>
-  }
+</section>
+}
+}
 
-  @if (receiptToDelete(); as r) {
+@if (receiptToDelete(); as r) {
     <div class="confirm-backdrop">
       <div class="confirm-box">
         <h3>Hapus Barang Masuk?</h3>

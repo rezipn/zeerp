@@ -12,6 +12,40 @@
 
   @if (loading()) {
     <app-loader />
+  } @else if (selected(); as p) {
+    <div class="detail-head">
+      <button type="button" class="btn-back" (click)="exitDetail()">← Kembali</button>
+      <h2>{{ p.nama || p.email }}</h2>
+    </div>
+    <section class="panel">
+      <div class="form-grid form-grid-2">
+        <label>
+          Email
+          <input type="text" [value]="p.email" disabled />
+        </label>
+        <label>
+          Terdaftar
+          <input type="text" [value]="formatDate(p.created_at)" disabled />
+        </label>
+        <label>
+          Nama
+          <input type="text" placeholder="Nama…" [value]="p.nama ?? ''" (blur)="onNamaBlur(p, $event)" />
+        </label>
+        <label>
+          Role
+          <select [value]="p.role" [disabled]="p.id === myId() || savingId() === p.id" (change)="onRoleChange(p, $event)">
+            @for (r of roles; track r.value) {
+              <option [value]="r.value" [selected]="r.value === p.role">{{ r.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <p class="hint">
+        Perubahan nama tersimpan saat kolom ditinggalkan; perubahan role langsung tersimpan dan
+        berlaku pada login berikutnya.
+        @if (p.id === myId()) { Role akunmu sendiri tidak bisa diubah dari sini (pengaman agar tidak terkunci). }
+      </p>
+    </section>
   } @else {
     <section class="panel">
       <h2>Daftar User</h2>
@@ -42,6 +76,7 @@
                 <th>Nama</th>
                 <th>Role</th>
                 <th>Terdaftar</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -53,34 +88,14 @@
                       <span class="badge">kamu</span>
                     }
                   </td>
-                  <td>
-                    <input
-                      type="text"
-                      class="nama-input"
-                      placeholder="Nama…"
-                      [value]="p.nama ?? ''"
-                      (blur)="onNamaBlur(p, $event)"
-                    />
-                  </td>
-                  <td>
-                    <select
-                      class="role-select"
-                      [value]="p.role"
-                      [disabled]="p.id === myId() || savingId() === p.id"
-                      (change)="onRoleChange(p, $event)"
-                    >
-                      @for (r of roles; track r.value) {
-                        <option [value]="r.value" [selected]="r.value === p.role">
-                          {{ r.label }}
-                        </option>
-                      }
-                    </select>
-                  </td>
+                  <td>{{ p.nama || '-' }}</td>
+                  <td>{{ roleLabel(p.role) }}</td>
                   <td>{{ formatDate(p.created_at) }}</td>
+                  <td><button type="button" class="btn-mini" (click)="openDetail(p)">Detail</button></td>
 </tr>
 } @empty {
 <tr>
-<td colspan="4" class="muted">Tidak ada user yang cocok dengan pencarian/filter.</td>
+<td colspan="5" class="muted">Tidak ada user yang cocok dengan pencarian/filter.</td>
 </tr>
 }
 </tbody>

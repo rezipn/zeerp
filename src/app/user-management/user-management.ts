@@ -24,6 +24,13 @@ export class UserManagement implements OnInit {
   myId = signal('');
   savingId = signal('');
 
+  selectedId = signal<string | null>(null);
+selected = computed(() => this.profiles().find((p) => p.id === this.selectedId()) ?? null);
+
+openDetail(p: ProfileRow) { this.selectedId.set(p.id); }
+exitDetail() { this.selectedId.set(null); }
+roleLabel(role: Role): string { return this.roles.find((r) => r.value === role)?.label ?? role; }
+
   // Filter daftar user
 q = signal('');
 fRoleFilter = signal('');
