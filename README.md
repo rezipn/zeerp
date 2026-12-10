@@ -37,7 +37,7 @@ Akun demo tersedia untuk keperluan portofolio — silakan hubungi saya untuk aks
 | 📊 Dashboard | KPI operasional + keuangan per periode (7 hari–5 tahun), laba/rugi, lead time per order, chart ECharts | ✅ |
 | 📖 Panduan | Flowchart alur kerja interaktif (zoom), tabel hak akses, cara pakai per menu sesuai role | ✅ |
 | ⌘K Pencarian Cepat | Command palette ke semua halaman | ✅ |
-| 👥 Role Pengguna | 9 role per bagian — menu terfilter & RLS per role sampai level database | ✅ |
+| 👥 Role Pengguna | 10 role per bagian — menu terfilter & RLS per role sampai level database | ✅ |
 
 ## 👥 Role Pengguna
 
