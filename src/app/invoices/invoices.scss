@@ -1029,3 +1029,60 @@ table {
     background: rgb(var(--surface-rgb) / 0.12);
   }
 }
+
+@media print {
+  .inv-print *,
+  .sj-print * {
+    color: #000 !important;
+    opacity: 1 !important;
+  }
+}
+@media print {
+  .inv-print *,
+  .sj-print * {
+    color: #000 !important;
+    opacity: 1 !important;
+  }
+
+  .inv-print .inv-head {
+    border-bottom: 0.5pt solid #000 !important;
+  }
+
+  .inv-print .inv-to,
+  .inv-print .inv-box-head,
+  .inv-print .inv-table th,
+  .inv-print .inv-table td {
+    border: 0.5pt solid #000 !important;
+  }
+
+  .inv-print .inv-summary {
+    width: 46% !important;
+    min-width: 0 !important;
+    margin-left: auto !important;
+    margin-right: 1px !important;
+    margin-bottom: 24px !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+  }
+
+  .inv-print .inv-summary td {
+    border: none !important;
+    border-right: 0.5pt solid #000 !important;
+    border-bottom: 0.5pt solid #000 !important;
+  }
+
+  .inv-print .inv-summary tr:first-child td {
+    border-top: 0.5pt solid #000 !important;
+  }
+
+  .inv-print .inv-summary td:first-child {
+    width: 55%;
+    border-left: 0.5pt solid #000 !important;
+  }
+
+  .inv-print .inv-summary td.num { text-align: right; }
+
+  .inv-print .inv-summary tr.grand td {
+    background: #fff !important;
+  }
+}
