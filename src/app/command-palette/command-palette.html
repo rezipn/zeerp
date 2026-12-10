@@ -8,7 +8,7 @@
       [value]="query()"
       (input)="onQuery($event)"
     />
-    <div class="palette-list">
+    <div class="palette-list" data-lenis-prevent>
       @if (filtered().length === 0) {
         <p class="palette-empty">Tidak ada halaman yang cocok.</p>
       } @else {

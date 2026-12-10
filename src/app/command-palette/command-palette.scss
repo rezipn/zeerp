@@ -14,7 +14,7 @@
   width: 100%;
   max-width: 560px;
   border-radius: 18px;
-  background: rgba(13, 27, 48, 0.85);
+  background: rgb(var(--panel-rgb) / 0.92);
   border: 1px solid rgb(var(--surface-rgb) / 0.12);
   backdrop-filter: blur(22px) saturate(160%);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
