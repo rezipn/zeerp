@@ -259,3 +259,13 @@ input[type='date']::-webkit-date-and-time-value {
   background-position: right 12px center !important;
   padding-right: 34px !important;
 }
+
+/* ===== Print: matikan semua animasi agar isi tabel langsung terlihat ===== */
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

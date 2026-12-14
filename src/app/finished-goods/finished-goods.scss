@@ -654,3 +654,13 @@ table {
   opacity: 0.75;
   margin-top: 2px;
 }
+
+/* ===== Print SJ: matikan animasi baris agar isi tabel langsung terlihat ===== */
+@media print {
+  .sj-print *,
+  .sj-print tbody tr {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

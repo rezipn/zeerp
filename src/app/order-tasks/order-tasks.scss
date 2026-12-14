@@ -575,3 +575,45 @@ td.act .btn-mini + .btn-mini {
   white-space: pre-wrap;
   margin: 0 0 14px;
 }
+
+/* ===== Rapikan detail tugas ===== */
+.task-detail {
+  .detail-order {
+    margin-bottom: 6px;
+  }
+
+  .detail-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 16px;
+  }
+
+  .detail-isi {
+    margin: 0 0 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgb(var(--surface-rgb) / 0.05);
+    border: 1px solid rgb(var(--surface-rgb) / 0.09);
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .btn-primary {
+    margin: 0 8px 20px 0;
+    vertical-align: middle;
+  }
+
+  .btn-mini.btn-danger {
+    margin: 0 0 20px;
+    vertical-align: middle;
+  }
+
+  h3 {
+    margin: 4px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid rgb(var(--surface-rgb) / 0.1);
+  }
+}
